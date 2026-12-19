@@ -143,7 +143,7 @@ export default function PickBoard() {
                           title={`${season} round ${r}: kept by ${t.name}`}
                           className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold ${mine ? "bg-field text-paper" : "text-muted"}`}
                         >
-                          <span aria-hidden>{mine ? "You" : "●"}</span>
+                          {mine ? <span aria-hidden>You</span> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-muted" />}
                           <span className="sr-only">Kept by {t.name}</span>
                         </span>
                       )}

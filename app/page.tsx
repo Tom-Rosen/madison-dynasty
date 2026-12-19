@@ -2,38 +2,24 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader } from "@/components/ui";
+import { PlayoffSections, usePlayoffs } from "@/components/playoffs";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
 import { fmtPts as fmt, inSentence, ordinal, record, usePickTable, useTeams, type Team } from "@/lib/league";
 
 export default function Standings() {
   const { me } = useIdentity();
   const { league, teams, error, isLoading } = useTeams();
   const picks = usePickTable();
+  const playoffs = usePlayoffs();
 
   if (error) return <ErrorCard error={error} />;
-  if (isLoading || !teams || !league) return <Loading rows={10} />;
+  if (isLoading || !teams || !league || playoffs.loading) return <Loading rows={10} />;
 
   const mine = teams.find((t) => t.rosterId === me);
   const maxPf = Math.max(...teams.map((t) => t.pf), 1);
   const playoffTeams = Number(league.settings.playoff_teams ?? 0);
 
-  return (
-    <>
-      <PageHeader title="Standings">
-        {inSentence(teams[0].name)} sits on top at {record(teams[0])}. {inSentence(teams[teams.length - 1].name)} is holding everyone up at{" "}
-        {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
-      </PageHeader>
-
-      {mine && (
-        <MyTeamCard
-          team={mine}
-          teams={teams}
-          playoffTeams={playoffTeams}
-          picksHeld={picks.cells?.filter((c) => c.owner === mine.rosterId).length}
-          picksStart={picks.seasons && picks.rounds ? picks.seasons.length * picks.rounds : undefined}
-        />
-      )}
-
+  const table = (
       <Card className="overflow-hidden">
         <div className="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule px-4 py-2.5 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6">
           <span className="smallcaps text-muted">#</span>
@@ -85,6 +71,44 @@ export default function Standings() {
           ))}
         </ol>
       </Card>
+  );
+
+  if (playoffs.active) {
+    const losers = teams.length - playoffTeams;
+    return (
+      <>
+        <PageHeader title="Playoffs">
+          {playoffTeams} teams chasing the trophy, {losers} trying not to finish last.
+        </PageHeader>
+        <PlayoffSections playoffs={playoffs} byRoster={new Map(teams.map((t) => [t.rosterId, t]))} me={me} />
+        <SectionTitle>Regular season standings</SectionTitle>
+        <p className="mb-4 text-sm text-muted">
+          {inSentence(teams[0].name)} sits on top at {record(teams[0])}. {inSentence(teams[teams.length - 1].name)} is holding everyone up at{" "}
+        {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
+        </p>
+        {table}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <PageHeader title="Standings">
+        {inSentence(teams[0].name)} sits on top at {record(teams[0])}. {inSentence(teams[teams.length - 1].name)} is holding everyone up at{" "}
+        {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
+      </PageHeader>
+
+      {mine && (
+        <MyTeamCard
+          team={mine}
+          teams={teams}
+          playoffTeams={playoffTeams}
+          picksHeld={picks.cells?.filter((c) => c.owner === mine.rosterId).length}
+          picksStart={picks.seasons && picks.rounds ? picks.seasons.length * picks.rounds : undefined}
+        />
+      )}
+
+{table}
     </>
   );
 }

@@ -86,7 +86,4 @@ export const fmtPts = (n: number) => n.toLocaleString("en-US", { minimumFraction
 export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
   `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;
 
-export const ordinal = (n: number) => {
-  const s = ["th", "st", "nd", "rd"], v = n % 100;
-  return n + (s[(v - 20) % 10] || s[v] || s[0]);
-};
+export { ordinal } from "./format";

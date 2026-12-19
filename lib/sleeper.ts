@@ -2,6 +2,7 @@
 // Every Sleeper call lives here. Pages use these hooks and never call fetch directly.
 import useSWR from "swr";
 import { BASE_PATH, LEAGUE_ID } from "./config";
+import type { BracketMatch } from "./bracket";
 import type { TradedPick } from "./picks";
 
 const API = "https://api.sleeper.app/v1";
@@ -56,6 +57,10 @@ export type Transaction = {
   settings: { waiver_bid?: number } | null;
 };
 
+export type Matchup = { roster_id: number; matchup_id: number | null; points: number };
+
+export type NflState = { week: number; season: string; season_type: string };
+
 /** Trimmed player map built by scripts/fetch-players.mjs: n=name, p=position, t=NFL team, a=age */
 export type Players = Record<string, { n: string; p: string; t: string | null; a: number | null }>;
 
@@ -74,6 +79,22 @@ export const useLeague = () => useSleeper<League>(`/league/${LEAGUE_ID}`, 60 * M
 export const useUsers = () => useSleeper<User[]>(`/league/${LEAGUE_ID}/users`, 60 * MIN);
 export const useRosters = () => useSleeper<Roster[]>(`/league/${LEAGUE_ID}/rosters`, 10 * MIN);
 export const useTradedPicks = () => useSleeper<TradedPick[]>(`/league/${LEAGUE_ID}/traded_picks`, 60 * MIN);
+
+export const useWinnersBracket = () => useSleeper<BracketMatch[]>(`/league/${LEAGUE_ID}/winners_bracket`, 60 * MIN);
+export const useLosersBracket = () => useSleeper<BracketMatch[]>(`/league/${LEAGUE_ID}/losers_bracket`, 60 * MIN);
+export const useNflState = () => useSleeper<NflState>(`/state/nfl`, 60 * MIN);
+
+/** Matchups (with live points) for several weeks at once, keyed by week. Pass an empty list to skip. */
+export function useMatchupWeeks(weeks: number[]) {
+  return useSWR(
+    weeks.length ? ["matchups", LEAGUE_ID, ...weeks] : null,
+    async () => {
+      const lists = await Promise.all(weeks.map((w) => get<Matchup[]>(`${API}/league/${LEAGUE_ID}/matchups/${w}`)));
+      return new Map(weeks.map((w, i) => [w, lists[i]]));
+    },
+    { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
+  );
+}
 
 const TX_WEEKS = Array.from({ length: 18 }, (_, i) => i + 1);
 
