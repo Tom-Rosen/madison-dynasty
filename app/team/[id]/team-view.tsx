@@ -9,7 +9,8 @@ import { usePlayers } from "@/lib/sleeper";
 import { POSITIONS as POS_ORDER } from "@/lib/format";
 const SLOT_LABEL: Record<string, string> = { SUPER_FLEX: "SF", FLEX: "FLX", REC_FLEX: "RFX", WRRB_FLEX: "W/R" };
 
-export function TeamView({ rosterId }: { rosterId: number }) {
+/** embedded: shown inside the Teams page list, which already shows the team's name and avatar. */
+export function TeamView({ rosterId, embedded = false }: { rosterId: number; embedded?: boolean }) {
   const { me } = useIdentity();
   const { league, byRoster, error, isLoading } = useTeams();
   const { data: players } = usePlayers();
@@ -71,7 +72,8 @@ export function TeamView({ rosterId }: { rosterId: number }) {
   return (
     <>
       {/* Team header */}
-      <header className="mb-8 animate-rise">
+      <header className={embedded ? "mb-6" : "mb-8 animate-rise"}>
+        {!embedded && (
         <div className="flex items-center gap-4 sm:gap-6">
           <Avatar src={team.avatar} name={team.name} size={76} className="ring-4 ring-card" />
           <div className="min-w-0">
@@ -84,7 +86,8 @@ export function TeamView({ rosterId }: { rosterId: number }) {
             </div>
           </div>
         </div>
-        <dl className="mt-6 grid grid-cols-4 divide-x divide-rule rounded-2xl border border-rule bg-card py-3 text-center">
+        )}
+        <dl className={`${embedded ? "" : "mt-6 "}grid grid-cols-4 divide-x divide-rule rounded-2xl border border-rule bg-card py-3 text-center`}>
           {[
             ["Record", record(team), "Wins and losses"],
             ["PF", fmtPts(team.pf), "Points for"],

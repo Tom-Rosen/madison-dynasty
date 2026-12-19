@@ -2,6 +2,23 @@
 
 What changed on the Madison Dynasty site, newest first.
 
+## 2026-12-19
+
+### Teams
+- **My Team is now Teams**, for everyone, guests included. Every team is listed in standings order; tap one to open its full page (lineup, bench, picks, taxi, IR and manager file) right in the list. Your own team starts open.
+- **Meet the managers:** who runs each team, with the commissioner marked. Scouting reports coming soon.
+
+### A new front door
+- **The site opens on a map of Madison**, drawn from real OpenStreetMap data like an engraved city map. The shorelines of Mendota, Monona and Wingra ink in with waterlines rippling out from them, the real street grid spreads out from the Capitol Square, and the Capitol rises last. Campus is there too: Picnic Point, Bascom Hill, Camp Randall, State Street in red, the Arboretum, Tenney Park and Monona Terrace. Pick your team and the map dives into the dome. With reduced motion turned on, the finished map just appears.
+- **Sign in every visit.** The site no longer remembers your team between visits, and the old saved choice is cleared.
+
+### Dynasty grades
+- **Trades are graded on dynasty value, not just points since.** Each side counts the lineup points a player added (how much his team's best lineup would drop without him) plus his outlook for the next three seasons: points per game over a waiver-level player, his age curve and his NFL situation (team, injury, depth chart). A player's future only counts while the team still has him.
+- **Contenders and rebuilders see a deal differently.** Strong teams count this season more and later seasons less; weaker teams the reverse. Each side is judged on what it got versus what it gave, so a contender buying a vet and a rebuilder taking the youth can both win: 🎯 Got what they needed.
+- **First-round picks are worth more.** This year's rookies are valued at least as solid starters for a 1st (less for later rounds) until their own numbers say more.
+- **New one-liners** for every tier, plus lines for youth-vs-vets deals and win-wins. Trade cards show each player's team, age and injury.
+- **Draft reviews** compare picks on points plus outlook, and report cards have more verdicts.
+
 ## 2026-12-18
 
 ### News and Overview
