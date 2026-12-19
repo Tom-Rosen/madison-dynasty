@@ -1,33 +1,27 @@
 "use client";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { normalize, useTeams, type Team } from "@/lib/league";
+import { Isthmus } from "./isthmus";
 import { Avatar } from "./ui";
 
-// Not real auth: it only tailors the view. The choice is kept in this browser's localStorage.
-const KEY = "md:team";
+// Not real auth: it only tailors the view. The choice lives in memory only, so every visit starts at the gate.
+const OLD_KEY = "md:team"; // where earlier versions saved the team; cleared so it doesn't linger
 
 type Identity = { me: number | null; signOut: () => void };
 const IdentityContext = createContext<Identity>({ me: null, signOut: () => {} });
 export const useIdentity = () => useContext(IdentityContext);
 
 export function IdentityGate({ children }: { children: ReactNode }) {
-  const [choice, setChoice] = useState<string | null | undefined>(undefined); // undefined = not read yet
+  const [choice, setChoice] = useState<string | null>(null);
 
-  useEffect(() => setChoice(localStorage.getItem(KEY)), []);
-
-  const choose = (v: string | null) => {
-    if (v === null) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, v);
-    setChoice(v);
-  };
+  useEffect(() => localStorage.removeItem(OLD_KEY), []);
 
   const value = useMemo<Identity>(
-    () => ({ me: choice && choice !== "guest" ? Number(choice) : null, signOut: () => choose(null) }),
+    () => ({ me: choice && choice !== "guest" ? Number(choice) : null, signOut: () => setChoice(null) }),
     [choice]
   );
 
-  if (choice === undefined) return <div className="min-h-dvh" />;
-  if (choice === null) return <Login onChoose={choose} />;
+  if (choice === null) return <Login onChoose={setChoice} />;
   return <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>;
 }
 
@@ -35,7 +29,16 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
   const { teams, error: loadError } = useTeams();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  const [leaving, setLeaving] = useState(false);
   const q = normalize(text);
+
+  // Let the map dive into the Capitol before the site appears (skipped with reduced motion)
+  const enter = (v: string) => {
+    if (leaving) return;
+    setLeaving(true);
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setTimeout(() => onChoose(v), still ? 0 : 520);
+  };
 
   const matches = useMemo(
     () =>
@@ -45,11 +48,11 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
     [q, teams]
   );
 
-  const pick = (t: Team) => onChoose(String(t.rosterId));
+  const pick = (t: Team) => enter(String(t.rosterId));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (q === "guest") return onChoose("guest");
+    if (q === "guest") return enter("guest");
     const exact = teams?.find((t) => normalize(t.name) === q || normalize(t.owner) === q);
     if (exact) return pick(exact);
     if (matches.length === 1) return pick(matches[0]);
@@ -62,23 +65,26 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
   };
 
   return (
-    <main className="relative flex min-h-dvh flex-col overflow-hidden px-6 py-10">
-      {/* field-line backdrop */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background:repeating-linear-gradient(90deg,var(--color-field)_0_1px,transparent_1px_10%)]" />
-      <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold-soft blur-3xl" />
+    <main className={`relative min-h-dvh overflow-hidden md:grid md:grid-cols-[1.2fr_1fr] ${leaving ? "gate-leaving" : ""}`}>
+      {/* the map melts into the paper below it on phones, beside it on desktop */}
+      <div className="relative h-[52dvh] min-h-72 overflow-hidden [mask-image:linear-gradient(to_bottom,black_75%,transparent)] md:h-auto md:min-h-dvh md:[mask-image:linear-gradient(to_right,black_80%,transparent)]">
+        {/* a little closer in on phones, where the band is short */}
+        <div className="absolute inset-0 max-md:scale-[1.45]">
+          <Isthmus className="gate-map absolute inset-0" />
+        </div>
+      </div>
 
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col pt-[12vh]">
-        <h1 className="animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:60ms] sm:text-7xl">
+      <div className="gate-panel relative mx-auto flex w-full max-w-md flex-col px-6 pb-10 md:max-w-lg md:justify-center md:px-12">
+        <h1 className="animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:700ms] sm:text-7xl">
           Madison
           <br />
           Dynasty
         </h1>
-        <div className="mt-5 h-[5px] w-full animate-rise border-y border-ink [animation-delay:120ms]" />
-        <p className="mt-5 animate-rise text-lg text-muted [animation-delay:160ms]">
+        <p className="mt-5 animate-rise text-lg text-muted [animation-delay:850ms]">
           Ten managers. One trophy. Nine excuses. Which team is yours?
         </p>
 
-        <form onSubmit={submit} className="mt-8 animate-rise [animation-delay:220ms]">
+        <form onSubmit={submit} className="mt-8 animate-rise [animation-delay:950ms]">
           <label htmlFor="team" className="smallcaps text-muted">
             Team name or Sleeper username
           </label>
@@ -95,7 +101,7 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
                 setError("");
               }}
               placeholder="e.g. Kraft Macaroni"
-              className="min-w-0 flex-1 bg-transparent py-2 font-display text-2xl outline-none placeholder:text-ink/60"
+              className="min-w-0 flex-1 bg-transparent py-2 font-display text-2xl outline-none placeholder:text-ink/60 gate-input"
             />
             <button
               type="submit"
@@ -130,11 +136,17 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
         </form>
 
         <button
-          onClick={() => onChoose("guest")}
-          className="mt-8 self-start text-sm font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink"
+          onClick={() => enter("guest")}
+          className="mt-8 animate-rise [animation-delay:1050ms] self-start text-sm font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink"
         >
           Just here to judge? Continue as guest
         </button>
+        <p className="mt-auto pt-10 text-xs text-muted md:mt-10">
+          Map data ©{" "}
+          <a href="https://www.openstreetmap.org/copyright" className="underline decoration-rule underline-offset-2 hover:text-ink">
+            OpenStreetMap contributors
+          </a>
+        </p>
       </div>
     </main>
   );

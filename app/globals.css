@@ -13,6 +13,8 @@
   --color-gold: #b8912a;
   --color-gold-soft: #f3e9cc;
   --color-gold-ink: #7a5f12; /* gold for text: 5:1+ on paper, card and gold-soft */
+  --color-lake: #2e5a6e; /* Mendota and Monona: lettering and shorelines, 6:1+ on paper */
+  --color-lake-soft: #dce5e3;
 
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-instrument), system-ui, sans-serif;
@@ -65,6 +67,38 @@ body {
   font-weight: 600;
 }
 
+/* Login opening (components/isthmus.tsx): pieces start hidden and animate to their drawn state; --t is the start, --d the length */
+.isthmus .draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: isthmus-draw var(--d, 900ms) cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0ms) forwards;
+}
+.isthmus .fade { opacity: 0; animation: isthmus-fade 800ms ease-out var(--t, 0ms) forwards; }
+.isthmus .rise { transform: translateY(140px); animation: isthmus-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) var(--t, 0ms) forwards; }
+.isthmus .gild { stroke: var(--color-ink); animation: isthmus-gild 600ms ease-out var(--t, 0ms) forwards; }
+/* The street grid spreads out from the Capitol (at 56% 53% of the frame) */
+.isthmus .spread { clip-path: circle(0% at 56% 53%); animation: isthmus-spread 1500ms cubic-bezier(0.45, 0, 0.2, 1) 400ms forwards; }
+@keyframes isthmus-spread { to { clip-path: circle(85% at 56% 53%); } }
+@keyframes isthmus-draw { to { stroke-dashoffset: 0; } }
+@keyframes isthmus-fade { to { opacity: 1; } }
+@keyframes isthmus-rise { to { transform: none; } }
+@keyframes isthmus-gild { to { stroke: var(--color-gold); } }
+
+/* The login input shows focus with its brick underline instead of a ring */
+.gate-input:focus-visible { outline: none; }
+
+/* Signing in: the map dives into the Capitol dome while the form steps aside */
+.gate-map { transform-origin: 56% 53%; transition: transform 600ms cubic-bezier(0.7, 0, 0.84, 0), opacity 600ms ease-in; }
+.gate-leaving .gate-map { transform: scale(3.2); opacity: 0; }
+.gate-panel { transition: opacity 250ms ease-in, transform 250ms ease-in; }
+.gate-leaving .gate-panel { opacity: 0; transform: translateY(6px); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  /* No drawing: show the finished map */
+  .isthmus .draw { stroke-dashoffset: 0; }
+  .isthmus .fade { opacity: 1; }
+  .isthmus .rise { transform: none; }
+  .isthmus .gild { stroke: var(--color-gold); }
+  .isthmus .spread { clip-path: none; }
 }
