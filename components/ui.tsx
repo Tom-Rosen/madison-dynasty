@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import type { Manager } from "@/lib/league";
 import type { Players } from "@/lib/sleeper";
 
 export function Avatar({ src, name, size = 36, className = "" }: { src: string | null; name: string; size?: number; className?: string }) {
@@ -80,6 +82,22 @@ export function PlayerRow({ id, players, slot }: { id: string; players?: Players
   );
 }
 
+/** A manager's avatar and team name, linked to their team page while they're still in the league. */
+export function ManagerTag({ m, size = 24, className = "" }: { m: Manager; size?: number; className?: string }) {
+  const body = (
+    <>
+      <Avatar src={m.avatar} name={m.name} size={size} />
+      <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
+    </>
+  );
+  const cls = `inline-flex min-w-0 max-w-full items-center gap-2 font-semibold ${className}`;
+  return m.rosterId ? (
+    <Link href={`/team/${m.rosterId}`} className={`${cls} hover:underline`}>{body}</Link>
+  ) : (
+    <span className={cls}>{body}</span>
+  );
+}
+
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <section className={`rounded-2xl border border-rule bg-card shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] ${className}`}>
@@ -91,8 +109,8 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="mb-3 flex items-end justify-between gap-3 border-b border-ink/80 pb-1.5">
-      <h2 className="font-display text-xl font-semibold italic tracking-tight">{children}</h2>
-      {aside && <div className="text-xs text-muted">{aside}</div>}
+      <h2 className="shrink-0 font-display text-xl font-semibold italic tracking-tight">{children}</h2>
+      {aside && <div className="text-right text-xs text-muted">{aside}</div>}
     </div>
   );
 }

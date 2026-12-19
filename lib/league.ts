@@ -1,7 +1,8 @@
 "use client";
 import { useMemo } from "react";
 import { buildPickTable, futureSeasons } from "./picks";
-import { avatarUrl, useLeague, useRosters, useTradedPicks, useUsers, type Roster } from "./sleeper";
+import type { SeasonInput } from "./stats";
+import { avatarUrl, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster } from "./sleeper";
 
 export type Team = {
   rosterId: number;
@@ -75,6 +76,38 @@ export function usePickTable() {
   return { ...result, error: traded.error };
 }
 
+export type Manager = { name: string; avatar: string | null; rosterId?: number };
+
+/** Every season shaped for lib/stats (newest first), plus a name for every manager who has ever played. */
+export function useHistory() {
+  const raw = useSeasons();
+  const players = usePlayers();
+  const { teams } = useTeams();
+  const data = useMemo(() => {
+    if (!raw.data) return undefined;
+    const seasons: SeasonInput[] = raw.data.map(({ league, rosters, winners, losers, weeks }) => ({
+      season: league.season,
+      playoffStart: Number(league.settings.playoff_week_start ?? 15),
+      lastWeek: Number(league.settings.last_scored_leg ?? 0),
+      slots: league.roster_positions.filter((p) => p !== "BN"),
+      owner: new Map(rosters.map((r) => [r.roster_id, r.owner_id ?? `roster-${r.roster_id}`])),
+      // shortcut: uses each season's final taxi/IR, not week-by-week; fine unless lots of taxi players get promoted mid-season
+      benchOnly: new Set(rosters.flatMap((r) => [...(r.taxi ?? []), ...(r.reserve ?? [])])),
+      weeks,
+      winners,
+      losers,
+    }));
+    // Current team names win; managers who left keep the name from their latest season.
+    const managers = new Map<string, Manager>();
+    for (const { users } of [...raw.data].reverse())
+      for (const u of users) managers.set(u.user_id, { name: u.metadata?.team_name?.trim() || u.display_name, avatar: avatarUrl(u.metadata?.avatar || u.avatar) });
+    for (const t of teams ?? []) if (t.roster.owner_id) managers.set(t.roster.owner_id, { name: t.name, avatar: t.avatar, rosterId: t.rosterId });
+    return { seasons, managers };
+  }, [raw.data, teams]);
+  const who = (owner: string): Manager => data?.managers.get(owner) ?? { name: "A former manager", avatar: null };
+  return { ...data, who, players: players.data, error: raw.error, isLoading: !data || !players.data || !teams };
+}
+
 /** Lowercase letters and digits only, so “Why not me” matches why not me. */
 export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -82,6 +115,9 @@ export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ""
 export const inSentence = (name: string) => name.replace(/[.!?]+$/, "");
 
 export const fmtPts = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Margins under a point get hundredths, so a 0.04-point game doesn't read as a tie. */
+export const fmtMargin = (n: number) => (n < 1 ? n.toFixed(2) : fmtPts(n));
 
 export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
   `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;

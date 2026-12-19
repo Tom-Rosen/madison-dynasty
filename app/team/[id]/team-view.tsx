@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useIdentity } from "@/components/identity";
+import { ManagerFile } from "@/components/manager-file";
 import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/components/ui";
 import { fmtPts, ordinal, record, usePickTable, useTeams } from "@/lib/league";
 import { usePlayers } from "@/lib/sleeper";
@@ -111,7 +112,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
       </header>
 
       {/* One grid so phone order (picks first, for trade research) matches DOM order; desktop puts picks/taxi/IR in the side column. */}
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_auto_auto_1fr]">
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_auto_auto_auto_1fr]">
         <div className="lg:col-start-2 lg:row-start-1">
           <Card className="p-4 sm:p-5">
             <SectionTitle aside={<Link href="/picks" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-2">Pick board</Link>}>Future picks</SectionTitle>
@@ -171,7 +172,13 @@ export function TeamView({ rosterId }: { rosterId: number }) {
             )}
           </Card>
         </div>
-        <div className="space-y-6 lg:col-start-1 lg:row-span-4 lg:row-start-1">
+        {team.roster.owner_id && (
+          <div className="lg:col-start-2 lg:row-start-2">
+            <ManagerFile ownerId={team.roster.owner_id} />
+          </div>
+        )}
+
+        <div className="space-y-6 lg:col-start-1 lg:row-span-5 lg:row-start-1">
           <Card className="p-4 sm:p-6">
             <SectionTitle aside={`${filled}/${slots.length}`}>Starting lineup</SectionTitle>
             {!starters.length ? (

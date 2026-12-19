@@ -15,7 +15,7 @@ export type League = {
   status: "pre_draft" | "drafting" | "in_season" | "post_season" | "complete";
   roster_positions: string[];
   previous_league_id: string | null;
-  settings: { draft_rounds: number; playoff_teams?: number; playoff_week_start?: number; [k: string]: unknown };
+  settings: { draft_rounds: number; playoff_teams?: number; playoff_week_start?: number; last_scored_leg?: number; [k: string]: unknown };
 };
 
 export type User = {
@@ -57,7 +57,15 @@ export type Transaction = {
   settings: { waiver_bid?: number } | null;
 };
 
-export type Matchup = { roster_id: number; matchup_id: number | null; points: number };
+export type Matchup = {
+  roster_id: number;
+  matchup_id: number | null;
+  points: number;
+  starters?: string[]; // lined up with the league's roster_positions minus BN; "0" is an empty slot
+  starters_points?: number[];
+  players?: string[]; // whole roster that week, taxi and IR included
+  players_points?: Record<string, number>;
+};
 
 export type NflState = { week: number; season: string; season_type: string };
 
@@ -91,6 +99,41 @@ export function useMatchupWeeks(weeks: number[]) {
     async () => {
       const lists = await Promise.all(weeks.map((w) => get<Matchup[]>(`${API}/league/${LEAGUE_ID}/matchups/${w}`)));
       return new Map(weeks.map((w, i) => [w, lists[i]]));
+    },
+    { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
+  );
+}
+
+export type SeasonData = {
+  league: League;
+  users: User[];
+  rosters: Roster[];
+  winners: BracketMatch[];
+  losers: BracketMatch[];
+  weeks: Map<number, Matchup[]>; // every fully scored week
+};
+
+/** Every season of the league, newest first, following previous_league_id back to the first Sleeper season. */
+export function useSeasons() {
+  return useSWR(
+    ["seasons", LEAGUE_ID],
+    async () => {
+      const seasons: SeasonData[] = [];
+      for (let id: string | null = LEAGUE_ID; id && id !== "0"; ) {
+        const league: League = await get<League>(`${API}/league/${id}`);
+        const base = `${API}/league/${id}`;
+        const weekNums = Array.from({ length: Number(league.settings.last_scored_leg ?? 0) }, (_, i) => i + 1);
+        const [users, rosters, winners, losers, lists] = await Promise.all([
+          get<User[]>(`${base}/users`),
+          get<Roster[]>(`${base}/rosters`),
+          get<BracketMatch[]>(`${base}/winners_bracket`),
+          get<BracketMatch[]>(`${base}/losers_bracket`),
+          Promise.all(weekNums.map((w) => get<Matchup[]>(`${base}/matchups/${w}`))),
+        ]);
+        seasons.push({ league, users, rosters, winners: winners ?? [], losers: losers ?? [], weeks: new Map(weekNums.map((w, i) => [w, lists[i]])) });
+        id = league.previous_league_id;
+      }
+      return seasons;
     },
     { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
   );

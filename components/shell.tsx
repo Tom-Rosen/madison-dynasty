@@ -28,8 +28,10 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const nav = [
     { href: "/", label: "Standings", match: path === "/", icon: icon("M4 20V10M10 20V4M16 20v-7M22 20H2") },
+    { href: "/week", label: "Week", match: path.startsWith("/week"), icon: icon("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4") },
     { href: "/transactions", label: "Moves", match: path.startsWith("/transactions"), icon: icon("M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7") },
     { href: "/picks", label: "Picks", match: path.startsWith("/picks"), icon: icon("M3 5h18v14H3zM3 10h18M9 5v14M15 5v14") },
+    { href: "/history", label: "History", match: path.startsWith("/history"), icon: icon("M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3") },
     ...(me
       ? [{ href: `/team/${me}`, label: "My Team", match: path === `/team/${me}`, icon: icon("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z") }]
       : []),
