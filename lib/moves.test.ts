@@ -46,11 +46,12 @@ test("used picks count the drafted player; future picks count that round's rooki
   assert.deepEqual(values, [90, 10]);
   const pick = (season: string, round: number) => ({ season, round, roster_id: 1, owner_id: 2, previous_owner_id: 1 });
   const g = gradeTrade(
-    tx({ leg: 1, draft_picks: [pick("2026", 2), pick("2027", 1)] }),
+    tx({ leg: 1, draft_picks: [pick("2027", 1), pick("2026", 2)] }), // Sleeper sends picks in no particular order
     led,
     { season: "2026", picks, slotToRoster: { "1": 1 }, values }
   );
   const two = g.sides.find((s) => s.rid === 2)!;
+  assert.deepEqual(two.assets.map((a) => (a.kind === "pick" ? `${a.season}.${a.round}` : a.kind)), ["2026.2", "2027.1"]); // sorted by season, then round
   assert.deepEqual(two.assets.map((a) => a.pts), [90, 90]); // 2026 2nd became r2 (90 for team 2); a 2027 1st is worth 90
   assert.equal(g.key, "robbery");
 });

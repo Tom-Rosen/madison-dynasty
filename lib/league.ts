@@ -148,7 +148,7 @@ export function useGrades(txs?: Transaction[]) {
     for (const t of txs)
       if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft));
       else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
-    return { trades, pickups, draftPlayers: new Map(d?.picks.map((p) => [p.player_id, p.metadata]) ?? []) };
+    return { trades, pickups };
   }, [txs, seasons, draftQ.data, draftReady, byRoster]);
 }
 export type Grades = NonNullable<ReturnType<typeof useGrades>>;

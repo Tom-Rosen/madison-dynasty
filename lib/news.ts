@@ -4,7 +4,7 @@ import { tradeLine, type TradeGrade } from "./moves.ts";
 import { allPlay, margin, regularSeason, seasonGames, weekReport, type Game, type SeasonInput } from "./stats.ts";
 import type { Players, Transaction } from "./sleeper";
 
-export type Headline = { key: string; emoji: string; tag: string; title: string; body: string; href?: string };
+export type Headline = { key: string; tag: string; title: string; body: string; href?: string };
 export type GradedMoves = {
   trades: { t: Transaction; g: TradeGrade }[];
   pickups: { t: Transaction; rid: number; started: number }[];
@@ -48,7 +48,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
     const [cw, cl] = winner(rep.closest);
     out.push({
       key: "week",
-      emoji: rep.playoffs ? "🏈" : "📰",
       tag: `Week ${week}${rep.playoffs ? " · playoffs" : ""}`,
       title: `${N(rep.high.rid)} drops ${fmtPts(rep.high.pts)}`,
       body:
@@ -66,7 +65,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
     if (highRank <= RECORD_RANK)
       out.push({
         key: "record-high",
-        emoji: "🏛️",
         tag: "Record watch",
         title: highRank === 1 ? "A new league record" : `The ${ordinal(highRank)}-best score in league history`,
         body: `${N(rep.high.rid)}’s ${fmtPts(rep.high.pts)} in week ${week} ${highRank === 1 ? "tops" : "ranks among"} all ${scores.length} scores since ${since}.`,
@@ -75,7 +73,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
     if (lowRank <= RECORD_RANK)
       out.push({
         key: "record-low",
-        emoji: "🪦",
         tag: "Record watch",
         title: lowRank === 1 ? "The worst score in league history" : `The ${ordinal(lowRank)}-worst score in league history`,
         body: `${N(rep.low.rid)} put up ${fmtPts(rep.low.pts)} in week ${week}. It’s in the record book now, forever.`,
@@ -90,7 +87,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
     const coldLine = cold && `${N(cold[0])} has lost ${cold[1].len} in a row.`;
     out.push({
       key: "streaks",
-      emoji: hot ? "🔥" : "🧊",
       tag: "Streaks",
       title: hot ? `${N(hot[0])} has won ${hot[1].len} straight` : `${N(cold![0])} can’t buy a win`,
       body: hot ? (coldLine ? `At the other end, ${coldLine}` : "Nobody else is on a run worth mentioning.") : coldLine!,
@@ -112,7 +108,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
     if (lucky.luck >= 1 || cursed.luck <= -1)
       out.push({
         key: "luck",
-        emoji: "🍀",
         tag: "Luck report",
         title: `${N(lucky.rid)} keeps getting away with it`,
         body:
@@ -130,9 +125,8 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
       const { winner: w, loser: l } = heist.g;
       out.push({
         key: "heist",
-        emoji: w!.tier!.emoji,
         tag: "Heist of the season",
-        title: `${N(w!.rid)} fleeced ${N(l!.rid)}`,
+        title: `${N(w!.rid)} ${w!.tier!.grade === "A+" ? "robbed" : "outfoxed"} ${N(l!.rid)}`,
         body: `The week ${heist.t.leg} deal has given ${N(w!.rid)} ${fmtPts(w!.pts)} points and ${N(l!.rid)} ${fmtPts(l!.pts)}.`,
         href: "/transactions/",
       });
@@ -142,7 +136,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
       const [a, b] = latest.t.roster_ids;
       out.push({
         key: "latest-trade",
-        emoji: latest.g.key === "early" ? "⏳" : latest.g.winner?.tier?.emoji ?? "🤝",
         tag: `Latest deal · week ${latest.t.leg}`,
         title: `${N(a)} and ${N(b)} make a trade`,
         body: tradeLine(latest.g, latest.t.transaction_id, N),
@@ -158,7 +151,6 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
       const bid = pickup.t.type === "waiver" ? pickup.t.settings?.waiver_bid : undefined;
       out.push({
         key: "pickup",
-        emoji: "💎",
         tag: "Pickup of the year",
         title: `${N(pickup.rid)} found ${players[pickup.id]?.n ?? "a gem"} on the wire`,
         body: `Grabbed in week ${pickup.t.leg}${bid != null ? ` for $${bid}` : " as a free agent"}, and ${fmtPts(pickup.started)} points in the lineup since.`,

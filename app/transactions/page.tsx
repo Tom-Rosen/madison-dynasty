@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, SectionTitle, Segmented } from "@/components/ui";
 import { fmtPts, fmtSigned, inSentence, useGrades, useTeams, type Grades, type Pickup, type Team } from "@/lib/league";
-import { tradeLine, type Asset, type Tier, type TradeGrade } from "@/lib/moves";
+import { gradeTrade, tradeLine, type Asset, type Tier, type TradeGrade } from "@/lib/moves";
 import { usePlayers, useTransactions, type Players, type Transaction } from "@/lib/sleeper";
 
 const date = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -42,9 +42,15 @@ export default function Transactions() {
         )}
       </div>
 
-      {txs && grades && byRoster.size > 0 && (
-        tab === "trades" ? <TradeMarket txs={txs} grades={grades} byRoster={byRoster} me={me} /> : <WaiverWire txs={txs} grades={grades} byRoster={byRoster} me={me} />
-      )}
+      {txs && byRoster.size > 0 &&
+        (!grades ? (
+          // Holds the leaderboard's place while grades load, so the list below doesn't jump
+          <div className="skeleton mb-6 h-[23rem] md:h-[25.5rem]" aria-busy="true" aria-label="Grading moves" />
+        ) : tab === "trades" ? (
+          <TradeMarket txs={txs} grades={grades} byRoster={byRoster} me={me} />
+        ) : (
+          <WaiverWire txs={txs} grades={grades} byRoster={byRoster} me={me} />
+        ))}
 
       {!txs || !byRoster.size ? (
         <Loading />
@@ -61,7 +67,7 @@ export default function Transactions() {
       ) : tab === "trades" ? (
         <div className="space-y-4">
           {list.map((t, i) => (
-            <TradeCard key={t.transaction_id} t={t} byRoster={byRoster} players={players} me={me} delay={Math.min(i, 8) * 40} grade={grades?.trades.get(t.transaction_id)} grades={grades} name={name} />
+            <TradeCard key={t.transaction_id} t={t} byRoster={byRoster} players={players} me={me} delay={Math.min(i, 8) * 40} grade={grades?.trades.get(t.transaction_id)} name={name} />
           ))}
         </div>
       ) : (
@@ -98,6 +104,9 @@ function GradeBox({ tier, size = "lg" }: { tier: Tier; size?: "lg" | "sm" }) {
   );
 }
 
+/** Rows a leaderboard shows on phones before "Show all"; wider screens fit all ten in two columns. */
+const PHONE_ROWS = 5;
+
 /** A ranked list of teams with one stat each, for the summaries above each tab. */
 function Leaderboard({ title, aside, rows, byRoster, me, children }: {
   title: string;
@@ -107,6 +116,7 @@ function Leaderboard({ title, aside, rows, byRoster, me, children }: {
   me: number | null;
   children: ReactNode;
 }) {
+  const [all, setAll] = useState(false);
   return (
     <Card className="mb-6 p-4 sm:p-5">
       <SectionTitle aside={aside}>{title}</SectionTitle>
@@ -114,7 +124,10 @@ function Leaderboard({ title, aside, rows, byRoster, me, children }: {
         {rows.map((r, i) => {
           const team = byRoster.get(r.rid);
           return (
-            <li key={r.rid} className={`flex items-center gap-3 border-b border-rule/70 py-2 text-sm ${r.rid === me ? "-mx-2 rounded-lg bg-gold-soft/60 px-2" : ""}`}>
+            <li
+              key={r.rid}
+              className={`items-center gap-3 border-b border-rule/70 py-2 text-sm ${i < PHONE_ROWS || all ? "flex" : "hidden md:flex"} ${r.rid === me ? "-mx-2 rounded-lg bg-gold-soft/60 px-2" : ""}`}
+            >
               <span className="w-5 shrink-0 text-right font-semibold tabular-nums text-muted">{i + 1}</span>
               <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={24} />
               <span className="min-w-0 flex-1">
@@ -126,6 +139,16 @@ function Leaderboard({ title, aside, rows, byRoster, me, children }: {
           );
         })}
       </ol>
+      {rows.length > PHONE_ROWS && (
+        <button
+          type="button"
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+          className="min-h-11 text-sm font-semibold text-brick underline-offset-4 hover:underline md:hidden"
+        >
+          {all ? "Show top five" : `Show all ${rows.length} teams`}
+        </button>
+      )}
       <p className="mt-3 max-w-prose text-xs text-muted">{children}</p>
     </Card>
   );
@@ -186,14 +209,13 @@ function WaiverWire({ txs, grades, byRoster, me }: { txs: Transaction[]; grades:
   );
 }
 
-function TradeCard({ t, byRoster, players, me, delay, grade, grades, name }: {
+function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
   t: Transaction;
   byRoster: Map<number, Team>;
   players?: Players;
   me: number | null;
   delay: number;
   grade?: TradeGrade;
-  grades?: Grades;
   name: (rid: number) => string;
 }) {
   const lineEmoji = grade && (grade.key === "early" ? "⏳" : grade.winner?.tier?.emoji ?? "🤝");
@@ -208,7 +230,8 @@ function TradeCard({ t, byRoster, players, me, delay, grade, grades, name }: {
           {t.roster_ids.map((rid) => {
             const team = byRoster.get(rid);
             const side = grade?.sides.find((s) => s.rid === rid);
-            const assets = side?.assets ?? ungraded(t, rid);
+            // Before grades load, the same asset list with zero points (an empty ledger)
+            const assets = (side ?? gradeTrade(t, new Map()).sides.find((x) => x.rid === rid))?.assets ?? [];
             return (
               <div key={rid} className={`p-4 sm:p-5 ${rid === me ? "bg-gold-soft/50" : ""}`}>
                 <div className="flex items-center gap-2.5">
@@ -230,7 +253,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, grades, name }: {
                 )}
                 <ul className="mt-3 space-y-2">
                   {assets.map((a, i) => (
-                    <AssetRow key={i} a={a} rid={rid} players={players} byRoster={byRoster} grades={grades} graded={!!side} />
+                    <AssetRow key={i} a={a} rid={rid} players={players} byRoster={byRoster} graded={!!side} />
                   ))}
                   {!assets.length && <li className="text-sm text-muted italic">Nothing. A charitable donation.</li>}
                 </ul>
@@ -249,21 +272,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, grades, name }: {
   );
 }
 
-/** Assets without points, for showing a trade before the season's matchups have loaded. */
-function ungraded(t: Transaction, rid: number): Asset[] {
-  return [
-    ...Object.entries(t.adds ?? {}).filter(([, r]) => r === rid).map(([id]) => ({ kind: "player" as const, id, pts: 0, starts: 0 })),
-    ...t.draft_picks
-      .filter((p) => p.owner_id === rid)
-      .sort((a, b) => a.season.localeCompare(b.season) || a.round - b.round)
-      .map((p) => ({ kind: "pick" as const, season: p.season, round: p.round, from: p.roster_id, pts: 0, estimate: true })),
-    ...(t.waiver_budget.some((w) => w.receiver === rid)
-      ? [{ kind: "faab" as const, amount: t.waiver_budget.filter((w) => w.receiver === rid).reduce((s, w) => s + w.amount, 0), pts: 0 as const }]
-      : []),
-  ];
-}
-
-function AssetRow({ a, rid, players, byRoster, grades, graded }: { a: Asset; rid: number; players?: Players; byRoster: Map<number, Team>; grades?: Grades; graded: boolean }) {
+function AssetRow({ a, rid, players, byRoster, graded }: { a: Asset; rid: number; players?: Players; byRoster: Map<number, Team>; graded: boolean }) {
   const pts = graded && <span className="ml-auto shrink-0 text-sm font-semibold tabular-nums">{a.kind === "pick" && a.estimate ? `≈${fmtPts(a.pts)}` : fmtPts(a.pts)}</span>;
   if (a.kind === "player")
     return (
@@ -281,7 +290,7 @@ function AssetRow({ a, rid, players, byRoster, grades, graded }: { a: Asset; rid
         <span className="font-medium">${a.amount} FAAB</span>
       </li>
     );
-  const drafted = a.player ? players?.[a.player]?.n ?? grades?.draftPlayers.get(a.player)?.last_name : undefined;
+  const drafted = a.player ? players?.[a.player]?.n : undefined;
   return (
     <li className="flex items-center gap-2.5">
       <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] border border-gold bg-gold-soft text-[11px] font-bold text-gold-ink">PICK</span>

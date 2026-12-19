@@ -78,7 +78,8 @@ export function gradeTrade(t: Transaction, led: Ledger, draft?: DraftInfo): Trad
       const { pts, starts } = onTeam(led, id, rid, t.leg);
       assets.push({ kind: "player", id, pts, starts });
     }
-    for (const p of t.draft_picks.filter((p) => p.owner_id === rid)) {
+    const picks = t.draft_picks.filter((p) => p.owner_id === rid).sort((a, b) => a.season.localeCompare(b.season) || a.round - b.round);
+    for (const p of picks) {
       const slot = Object.entries(draft?.slotToRoster ?? {}).find(([, r]) => r === p.roster_id)?.[0];
       const used = draft && p.season === draft.season ? draft.picks.find((d) => d.round === p.round && String(d.draft_slot) === slot) : undefined;
       if (used) assets.push({ kind: "pick", season: p.season, round: p.round, from: p.roster_id, pts: onTeam(led, used.player_id, used.roster_id, 1).pts, player: used.player_id, estimate: false });

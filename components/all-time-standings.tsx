@@ -9,7 +9,7 @@ type Career = ReturnType<typeof managerCareer>;
 export function AllTimeStandings() {
   const { seasons, managers, who, myOwner, error, isLoading } = useHistory();
   const sorter = useSort<"rank" | "name" | "form" | "yrs" | "wl" | "pct" | "first" | "second" | "third">("rank", "asc");
-  if (error) return null; // this season's standings above don't depend on history
+  if (error) return null; // the Overview page shows the error card
   if (isLoading || !seasons || !managers) return <div className="skeleton mt-10 h-72" aria-busy="true" aria-label="Loading all-time standings" />;
 
   const owners = new Set(seasons.flatMap((s) => [...s.owner.values()]));

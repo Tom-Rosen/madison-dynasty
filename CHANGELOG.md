@@ -7,13 +7,8 @@ What changed on the Madison Dynasty site, newest first.
 ### News and Overview
 - **News and Overview replace Standings in the menu.** **News** is the home page: the playoff bracket (or your team card in the regular season), the stories below, and this season's table. **Overview** has the all-time standings and the head-to-head grid, which moved there from the Hall of Fame.
 - Tablets now use the bottom tab bar too, since seven menu items don't fit across the top until desktop width.
-- **Around the league:** stories written from the league's own data:
-  - 📰 last week's recap (high score, blowout, closest call, low score)
-  - 🏛️ record watch when a score lands in the league's all-time top or bottom five
-  - 🔥 the longest win and losing streaks
-  - 🍀 a luck report: who's winning more or less than their scores deserve
-  - 🚨 the heist of the season and the latest trade, with its grade line
-  - 💎 the pickup of the year (kickers and defenses left out)
+- **Around the league:** a front page of stories written from the league's own data: last week's recap (high score, blowout, closest call, low score), record watch when a score lands in the all-time top or bottom five, the longest win and losing streaks, a luck report (who's winning more or less than their scores deserve), the heist of the season and the latest trade, and the pickup of the year (kickers and defenses left out).
+- **Moves leaderboards** show the top five on phones, with a button for all ten, and the trade list no longer jumps down when grades finish loading.
 
 ### Graded moves
 - **Every trade gets a grade for both sides.** Trades are judged on the fantasy points each team has gotten since the deal, counted only while the player is on the team that received him. Tiers run from 🚨 Highway robbery and 🥷 Steal through 🤝 Fair deal down to 🫠 Got took and 🐑 Fleeced. Deals with almost no points yet are ⏳ too early to tell.
