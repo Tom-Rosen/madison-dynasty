@@ -1,56 +1,103 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
-import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle } from "@/components/ui";
+import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, SortButton, useSort } from "@/components/ui";
 import { fmtMargin, fmtPts, inSentence, useHistory, useTeams } from "@/lib/league";
 import type { Players } from "@/lib/sleeper";
-import { allPlay, margin, powerRatings, regularSeason, weekReport, type Game, type SeasonInput } from "@/lib/stats";
+import { allPlay, finalPlaces, margin, powerRatings, regularSeason, weekReport, type Game, type SeasonInput } from "@/lib/stats";
+import { DraftBoard } from "./draft-tab";
+import { SeasonStandings } from "./standings-tab";
 
-export default function WeekPage() {
-  const { seasons, players, error, isLoading } = useHistory();
-  const [chosen, setChosen] = useState<number>();
+type Tab = "standings" | "weekly" | "draft";
+const TABS: [Tab, string][] = [
+  ["standings", "Standings"],
+  ["weekly", "Week by week"],
+  ["draft", "Draft"],
+];
+
+export default function SeasonsPage() {
+  const { seasons, players, who, error, isLoading } = useHistory();
+  const [year, setYear] = useState<string>();
+  const [tab, setTab] = useState<Tab>("standings");
+  const [week, setWeek] = useState<number>();
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !seasons || !players) return <Loading />;
 
-  const season = seasons[0];
-  if (!season.lastWeek)
-    return (
-      <PageHeader title="Week report">
-        No games scored yet this season. Come back after week 1, when the excuses start.
-      </PageHeader>
-    );
-  const week = chosen ?? season.lastWeek;
+  const season = seasons.find((s) => s.season === year) ?? seasons[0];
+  const champ = [...finalPlaces(season)].find(([, p]) => p === 1)?.[0];
+  const pill = (on: boolean) => `min-h-11 rounded-full px-4 text-sm font-semibold transition ${on ? "bg-ink text-paper" : "text-muted hover:text-ink"}`;
+
   return (
     <>
-      <PageHeader title={`Week ${week}`}>
-        {week === season.lastWeek ? "The latest finished week" : `Week ${week} of ${season.season}`}, graded. Scores lock in once Sleeper finalizes them.
+      <PageHeader title={`The ${season.season} season`}>
+        {champ
+          ? `${inSentence(who(season.owner.get(champ) ?? "").name)} won it all. Everyone else has notes.`
+          : season.lastWeek
+            ? `Through week ${season.lastWeek}, and nobody’s holding the trophy yet.`
+            : "Nothing’s been played yet. Enjoy the optimism while it lasts."}
       </PageHeader>
-      <div className="-mx-4 mb-8 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex w-max gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a week">
-          {Array.from({ length: season.lastWeek }, (_, i) => season.lastWeek - i).map((w) => (
-            <button
-              key={w}
-              aria-pressed={w === week}
-              onClick={() => setChosen(w)}
-              className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold transition ${w === week ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-            >
-              {w}
+
+      <div className="mb-6 flex flex-wrap items-center gap-3">
+        {seasons.length > 1 && (
+          <div className="flex gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a season">
+            {seasons.map((s) => (
+              <button
+                key={s.season}
+                aria-pressed={s === season}
+                onClick={() => {
+                  setYear(s.season);
+                  setWeek(undefined);
+                }}
+                className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+              >
+                {s.season}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a view">
+          {TABS.map(([k, label]) => (
+            <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={pill(tab === k)}>
+              {label}
             </button>
           ))}
         </div>
       </div>
-      <Report season={season} week={week} players={players} />
-      <PowerRankings season={season} week={week} />
+
+      {tab === "standings" && <SeasonStandings season={season} />}
+      {tab === "draft" && <DraftBoard season={season} players={players} />}
+      {tab === "weekly" &&
+        (season.lastWeek ? (
+          <>
+            <div className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <div className="flex w-max gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a week">
+                {Array.from({ length: season.lastWeek }, (_, i) => season.lastWeek - i).map((w) => (
+                  <button
+                    key={w}
+                    aria-pressed={w === (week ?? season.lastWeek)}
+                    onClick={() => setWeek(w)}
+                    className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold transition ${w === (week ?? season.lastWeek) ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+                  >
+                    {w}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Report season={season} week={week ?? season.lastWeek} players={players} />
+            <PowerRankings season={season} week={week ?? season.lastWeek} />
+          </>
+        ) : (
+          <Card className="p-6 text-muted">No games scored yet. Come back after week 1, when the excuses start.</Card>
+        ))}
     </>
   );
 }
 
 function Report({ season, week, players }: { season: SeasonInput; week: number; players: Players }) {
   const { who } = useHistory();
-  const { byRoster } = useTeams();
   const r = weekReport(season, week, players);
   if (!r) return null;
-  const name = (rid: number) => byRoster.get(rid)?.name ?? `Team ${rid}`;
+  const name = (rid: number) => who(season.owner.get(rid) ?? "").name;
   const tag = (rid: number) => who(season.owner.get(rid) ?? "");
   const best = r.managed[0];
   const worst = r.managed[r.managed.length - 1];
@@ -59,6 +106,7 @@ function Report({ season, week, players }: { season: SeasonInput; week: number; 
 
   return (
     <div className="mb-10 space-y-8">
+      <SectionTitle aside={r.playoffs ? "playoffs" : "regular season"}>Week {week}</SectionTitle>
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Award label="High score" value={fmtPts(r.high.pts)} who={<ManagerTag m={tag(r.high.rid)} size={20} />} />
         <Award label="Low score" value={fmtPts(r.low.pts)} who={<ManagerTag m={tag(r.low.rid)} size={20} />} />
@@ -147,12 +195,24 @@ function GameLine({ g, name }: { g: Game; name: (rid: number) => string }) {
 function PowerRankings({ season, week }: { season: SeasonInput; week: number }) {
   const { who } = useHistory();
   const { me } = useIdentity();
+  const { byRoster } = useTeams();
+  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
+  const sorter = useSort<"rank" | "team" | "rating" | "field" | "luck">("rank", "asc");
   const through = Math.min(week, season.playoffStart - 1);
   const now = powerRatings(season, through);
   const before = through > 1 ? powerRatings(season, through - 1) : undefined;
   const fieldRec = allPlay(season, through);
   const actual = regularSeason({ ...season, lastWeek: through });
   const prevRank = new Map(before?.rows.map((r, i) => [r.rid, i + 1]));
+  const rows = now.rows.map((r, i) => {
+    const f = fieldRec.get(r.rid) ?? { w: 0, l: 0, t: 0 };
+    const games = f.w + f.l + f.t;
+    const fieldPct = games ? (f.w + f.t / 2) / games : 0;
+    const luck = (actual.get(r.rid)?.w ?? 0) - fieldPct * through;
+    const move = prevRank.has(r.rid) ? prevRank.get(r.rid)! - (i + 1) : 0;
+    return { ...r, rank: i + 1, f, fieldPct, luck, move, name: who(season.owner.get(r.rid) ?? "").name.toLowerCase() };
+  });
+  const sorted = sorter.apply(rows, { rank: (r) => r.rank, team: (r) => r.name, rating: (r) => r.rating, field: (r) => r.fieldPct, luck: (r) => r.luck });
 
   return (
     <section>
@@ -166,24 +226,20 @@ function PowerRankings({ season, week }: { season: SeasonInput; week: number }) 
         <table className="w-full text-sm">
           <thead>
             <tr className="smallcaps border-b border-rule text-left text-muted">
-              <th scope="col" className="w-10 py-2 pl-4 font-normal">#</th>
-              <th scope="col" className="py-2 font-normal">Team</th>
-              <th scope="col" className="py-2 pr-2 text-right font-normal">Rating</th>
-              <th scope="col" className="hidden py-2 pr-2 text-right font-normal sm:table-cell">vs field</th>
-              <th scope="col" className="py-2 pr-4 text-right font-normal">Luck</th>
+              <th scope="col" aria-sort={sorter.ariaSort("rank")} className="w-10 py-2 pl-4 font-normal"><SortButton s={sorter} col="rank" first="asc">#</SortButton></th>
+              <th scope="col" aria-sort={sorter.ariaSort("team")} className="py-2 font-normal"><SortButton s={sorter} col="team" first="asc">Team</SortButton></th>
+              <th scope="col" aria-sort={sorter.ariaSort("rating")} className="py-2 pr-2 text-right font-normal"><SortButton s={sorter} col="rating">Rating</SortButton></th>
+              <th scope="col" aria-sort={sorter.ariaSort("field")} className="hidden py-2 pr-2 text-right font-normal sm:table-cell"><SortButton s={sorter} col="field">vs field</SortButton></th>
+              <th scope="col" aria-sort={sorter.ariaSort("luck")} className="py-2 pr-4 text-right font-normal"><SortButton s={sorter} col="luck">Luck</SortButton></th>
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
-            {now.rows.map((r, i) => {
-              const f = fieldRec.get(r.rid) ?? { w: 0, l: 0, t: 0 };
-              const games = f.w + f.l + f.t;
-              const luck = (actual.get(r.rid)?.w ?? 0) - (games ? (f.w + f.t / 2) / games : 0) * through;
-              const move = prevRank.has(r.rid) ? prevRank.get(r.rid)! - (i + 1) : 0;
-              const mine = me === r.rid;
+            {sorted.map(({ f, luck, move, ...r }) => {
+              const mine = !!myOwner && season.owner.get(r.rid) === myOwner;
               return (
                 <tr key={r.rid} className={mine ? "bg-gold-soft/60" : undefined}>
                   <td className="py-2.5 pl-4 align-top">
-                    <div className="font-display text-lg font-semibold">{i + 1}</div>
+                    <div className="font-display text-lg font-semibold">{r.rank}</div>
                     {move !== 0 && (
                       <div className={`text-[11px] font-semibold ${move > 0 ? "text-field" : "text-brick"}`}>
                         <span aria-hidden>{move > 0 ? "▲" : "▼"}</span>

@@ -139,6 +139,38 @@ export function useSeasons() {
   );
 }
 
+export type Draft = {
+  draft_id: string;
+  season: string;
+  type: string; // "snake", "linear" or "auction"
+  status: string;
+  settings: { rounds: number };
+  slot_to_roster_id: Record<string, number> | null; // which team's pick each draft slot started as
+};
+export type DraftPick = {
+  round: number;
+  pick_no: number;
+  draft_slot: number;
+  roster_id: number; // the team that made the pick
+  player_id: string;
+  metadata: { first_name: string; last_name: string; position: string; team: string };
+};
+
+/** A season's draft and every pick in it. Drafts don't change once complete, so this is cached for a day. */
+export function useDraft(leagueId: string | undefined) {
+  return useSWR(
+    leagueId ? ["draft", leagueId] : null,
+    async () => {
+      const drafts = await get<Draft[]>(`${API}/league/${leagueId}/drafts`);
+      const first = drafts.find((d) => d.status === "complete") ?? drafts[0];
+      if (!first) return null;
+      const [draft, picks] = await Promise.all([get<Draft>(`${API}/draft/${first.draft_id}`), get<DraftPick[]>(`${API}/draft/${first.draft_id}/picks`)]);
+      return { draft, picks };
+    },
+    { dedupingInterval: 24 * 60 * MIN, revalidateOnFocus: false }
+  );
+}
+
 const TX_WEEKS = Array.from({ length: 18 }, (_, i) => i + 1);
 
 /** All transactions for the season (weeks 1–18 in parallel), newest first. */

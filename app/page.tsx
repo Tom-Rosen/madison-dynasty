@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { useIdentity } from "@/components/identity";
 import { AllTimeStandings } from "@/components/all-time-standings";
 import { PlayoffSections, usePlayoffs } from "@/components/playoffs";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, SortButton, useSort } from "@/components/ui";
 import { fmtPts as fmt, inSentence, ordinal, record, usePickTable, useTeams, type Team } from "@/lib/league";
 
 export default function Standings() {
@@ -12,6 +12,7 @@ export default function Standings() {
   const { league, teams, error, isLoading } = useTeams();
   const picks = usePickTable();
   const playoffs = usePlayoffs();
+  const sorter = useSort<"rank" | "team" | "wl" | "pf" | "pa">("rank", "asc");
 
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !teams || !league || playoffs.loading) return <Loading rows={10} />;
@@ -20,19 +21,30 @@ export default function Standings() {
   const maxPf = Math.max(...teams.map((t) => t.pf), 1);
   const playoffTeams = Number(league.settings.playoff_teams ?? 0);
 
+  const rows = sorter.apply(teams, {
+    rank: (t) => t.rank,
+    team: (t) => t.name.toLowerCase(),
+    wl: (t) => t.wins + t.ties / 2 - t.losses / 1000, // record, then fewer losses
+    pf: (t) => t.pf,
+    pa: (t) => t.pa,
+  });
+
   const table = (
       <Card className="overflow-hidden">
         <div className="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule px-4 py-2.5 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6">
-          <span className="smallcaps text-muted">#</span>
-          <span className="smallcaps text-muted">Team</span>
-          <span className="smallcaps text-right text-muted"><span className="sm:hidden">W–L · PF</span><span className="hidden sm:inline">W–L</span></span>
-          <span className="smallcaps hidden text-right text-muted sm:block">PF</span>
-          <span className="smallcaps hidden text-right text-muted sm:block">PA</span>
+          <span className="smallcaps text-muted"><SortButton s={sorter} col="rank" first="asc">#</SortButton></span>
+          <span className="smallcaps text-muted"><SortButton s={sorter} col="team" first="asc">Team</SortButton></span>
+          <span className="smallcaps text-right text-muted">
+            <SortButton s={sorter} col="wl">W–L</SortButton>
+            <span className="sm:hidden"> · <SortButton s={sorter} col="pf">PF</SortButton></span>
+          </span>
+          <span className="smallcaps hidden text-right text-muted sm:block"><SortButton s={sorter} col="pf">PF</SortButton></span>
+          <span className="smallcaps hidden text-right text-muted sm:block"><SortButton s={sorter} col="pa">PA</SortButton></span>
         </div>
         <ol>
-          {teams.map((t, i) => (
+          {rows.map((t, i) => (
             <Fragment key={t.rosterId}>
-              {playoffTeams > 0 && i === playoffTeams && (
+              {sorter.isDefault && playoffTeams > 0 && i === playoffTeams && (
                 <li aria-hidden className="flex items-center gap-3 px-4 py-1 sm:px-6">
                   <span className="h-px flex-1 border-t border-dashed border-brick/60" />
                   <span className="smallcaps text-brick">Playoff line</span>

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, SortButton, useSort } from "@/components/ui";
 import { inSentence, usePickTable, useTeams } from "@/lib/league";
 
 export default function PickBoard() {
@@ -10,6 +10,7 @@ export default function PickBoard() {
   const { teams, byRoster, error } = useTeams();
   const { seasons, rounds, cells, error: pickErr } = usePickTable();
   const [chosen, setChosen] = useState<string | null>(null);
+  const sorter = useSort<string>("rank", "asc"); // "rank" (standings), "team", or "r<round>"
 
   if (error || pickErr) return <ErrorCard error={error || pickErr} />;
   if (!teams || !seasons || !cells || !rounds) return <Loading rows={10} />;
@@ -103,16 +104,30 @@ export default function PickBoard() {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-rule">
-              <th scope="col" className="smallcaps px-3 py-2.5 text-left font-semibold text-muted sm:px-5">Original team</th>
+              <th scope="col" aria-sort={sorter.ariaSort("team")} className="smallcaps px-3 py-2.5 text-left font-semibold text-muted sm:px-5">
+                <SortButton s={sorter} col="team" first="asc">Original team</SortButton>
+              </th>
               {roundList.map((r) => (
-                <th key={r} scope="col" className="smallcaps px-1 py-2.5 text-center font-semibold text-muted">
-                  Rd {r}
+                <th key={r} scope="col" aria-sort={sorter.ariaSort(`r${r}`)} className="smallcaps px-1 py-2.5 text-center font-semibold text-muted">
+                  <SortButton s={sorter} col={`r${r}`} first="asc">Rd {r}</SortButton>
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {teams.map((t) => (
+            {sorter
+              .apply(teams, {
+                rank: (t) => t.rank,
+                team: (t) => t.name.toLowerCase(),
+                // Traded picks first, grouped by who owns them now; kept picks after.
+                ...Object.fromEntries(
+                  roundList.map((r) => [`r${r}`, (t: (typeof teams)[number]) => {
+                    const c = cell(t.rosterId, r);
+                    return c.owner === c.original ? "1" : `0${(byRoster.get(c.owner)?.name ?? "").toLowerCase()}`;
+                  }])
+                ),
+              })
+              .map((t) => (
               <tr key={t.rosterId} className={`border-b border-rule/60 last:border-0 ${t.rosterId === me ? "bg-gold-soft/40" : ""}`}>
                 <th scope="row" className="px-3 py-2 text-left font-normal sm:px-5">
                   <Link href={`/team/${t.rosterId}`} className="flex items-center gap-2">

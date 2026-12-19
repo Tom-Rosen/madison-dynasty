@@ -17,6 +17,7 @@ const m = (roster_id: number, matchup_id: number | null, points: number, extra: 
 function season(weeks: Matchup[][], over: Partial<SeasonInput> = {}): SeasonInput {
   return {
     season: "2025",
+    leagueId: "test",
     playoffStart: 15,
     lastWeek: weeks.length,
     slots: ["QB", "RB", "FLEX", "SUPER_FLEX"],

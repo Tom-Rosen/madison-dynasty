@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { fmtMargin, fmtPts, inSentence, type Manager } from "@/lib/league";
 import { series, seriesFrom, type Game } from "@/lib/stats";
-import { Avatar, ManagerTag } from "./ui";
+import { Avatar, ManagerTag, SortButton, useSort } from "./ui";
 
 type Detail = ReturnType<typeof seriesFrom>;
 type Open = { row: string; col: string; rect: DOMRect; pinned: boolean };
@@ -14,6 +14,8 @@ const LEAD = "#2e7d50";
 export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: string) => Manager; me?: string }) {
   const [mode, setMode] = useState<"record" | "margin">("record");
   const [open, setOpen] = useState<Open>();
+  // "overall", "name", or "vs:<owner>" to rank rows by their record against one opponent
+  const sorter = useSort<string>("overall", "desc");
 
   const { owners, cells, overall, maxDiff, maxAvg } = useMemo(() => {
     const cells = new Map<string, Detail>();
@@ -39,6 +41,20 @@ export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: st
       maxAvg: Math.max(1, ...all.map((d) => Math.abs(d.avg))),
     };
   }, [games]);
+
+  const pctOf = (o: string) => {
+    const r = overall.get(o)!;
+    return (r.w + r.t / 2) / Math.max(1, r.w + r.l + r.t);
+  };
+  const vs = (row: string, col: string) => {
+    const d = cells.get(`${row}|${col}`);
+    return d ? d.w - d.l + d.avg / 1000 : row === col ? -Infinity : -1e6; // never played sorts to the bottom
+  };
+  const rows = sorter.apply(owners, {
+    overall: pctOf,
+    name: (o) => who(o).name.toLowerCase(),
+    ...Object.fromEntries(owners.map((col) => [`vs:${col}`, (row: string) => vs(row, col)])),
+  });
 
   // Close the scorecard on scroll, resize, Escape, or a tap outside any cell.
   useEffect(() => {
@@ -99,24 +115,25 @@ export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: st
           <caption className="sr-only">Head-to-head records. Each cell is the row manager’s record against the column manager. Hover, tap or focus a cell for the full series.</caption>
           <thead>
             <tr>
-              <th scope="col" className="smallcaps sticky left-0 z-10 border-b border-r border-rule bg-card px-3 py-2 text-left align-bottom font-normal text-muted">
-                Manager
+              <th scope="col" aria-sort={sorter.ariaSort("name")} className="smallcaps sticky left-0 z-10 border-b border-r border-rule bg-card px-3 py-2 text-left align-bottom font-normal text-muted">
+                <SortButton s={sorter} col="name" first="asc">Manager</SortButton>
               </th>
               {owners.map((o) => (
-                <th key={o} scope="col" className="min-w-16 border-b border-rule px-1 py-2 align-bottom font-normal">
-                  <div className="flex flex-col items-center gap-1">
+                <th key={o} scope="col" aria-sort={sorter.ariaSort(`vs:${o}`)} className="min-w-16 border-b border-rule px-1 py-2 align-bottom font-normal">
+                  <SortButton s={sorter} col={`vs:${o}`} stacked>
                     <Avatar src={who(o).avatar} name={who(o).name} size={22} />
                     <span className="line-clamp-2 text-center text-[11px] leading-tight [overflow-wrap:anywhere]">{who(o).name}</span>
-                  </div>
+                    <span className="sr-only">: rank by record against</span>
+                  </SortButton>
                 </th>
               ))}
-              <th scope="col" className="smallcaps border-b border-l border-rule px-3 py-2 text-right align-bottom font-normal text-muted">
-                Overall
+              <th scope="col" aria-sort={sorter.ariaSort("overall")} className="smallcaps border-b border-l border-rule px-3 py-2 text-right align-bottom font-normal text-muted">
+                <SortButton s={sorter} col="overall">Overall</SortButton>
               </th>
             </tr>
           </thead>
           <tbody>
-            {owners.map((row) => {
+            {rows.map((row) => {
               const mine = row === me;
               const o = overall.get(row)!;
               return (

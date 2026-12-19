@@ -2,7 +2,7 @@
 import { ordinal, useHistory, useTeams } from "@/lib/league";
 import { managerCareer } from "@/lib/stats";
 import { useIdentity } from "./identity";
-import { Card, ManagerTag, SectionTitle } from "./ui";
+import { Card, ManagerTag, SectionTitle, SortButton, useSort } from "./ui";
 
 type Career = ReturnType<typeof managerCareer>;
 
@@ -11,6 +11,7 @@ export function AllTimeStandings() {
   const { seasons, managers, who, error, isLoading } = useHistory();
   const { byRoster } = useTeams();
   const { me } = useIdentity();
+  const sorter = useSort<"rank" | "name" | "form" | "yrs" | "wl" | "pct" | "first" | "second" | "third">("rank", "asc");
   if (error) return null; // this season's standings above don't depend on history
   if (isLoading || !seasons || !managers) return <div className="skeleton mt-10 h-72" aria-busy="true" aria-label="Loading all-time standings" />;
 
@@ -25,7 +26,23 @@ export function AllTimeStandings() {
     })
     .filter((r) => r.c.years.length)
     // Medal-table order: titles, then runner-ups, then thirds, then regular-season win %.
-    .sort((a, b) => b.firsts - a.firsts || b.seconds - a.seconds || b.thirds - a.thirds || b.pct - a.pct);
+    .sort((a, b) => b.firsts - a.firsts || b.seconds - a.seconds || b.thirds - a.thirds || b.pct - a.pct)
+    .map((r, i) => ({ ...r, rank: i + 1 }));
+  const latest = (c: Career) => {
+    const y = c.years[c.years.length - 1];
+    return y?.place ?? y?.reg?.rank ?? 99;
+  };
+  const sorted = sorter.apply(rows, {
+    rank: (r) => r.rank,
+    name: (r) => who(r.owner).name.toLowerCase(),
+    form: (r) => latest(r.c),
+    yrs: (r) => r.c.years.length,
+    wl: (r) => r.c.reg.w,
+    pct: (r) => r.pct,
+    first: (r) => r.firsts,
+    second: (r) => r.seconds,
+    third: (r) => r.thirds,
+  });
 
   const years = seasons.map((s) => s.season).sort();
   const span = years.length > 1 ? `${years[0]} → ${years[years.length - 1]}` : years[0];
@@ -41,34 +58,50 @@ export function AllTimeStandings() {
         <table className="w-full text-sm">
           <thead>
             <tr className="smallcaps border-b border-rule text-muted">
-              <th scope="col" className="w-8 py-2 pl-3 text-left font-normal sm:w-10 sm:pl-4">#</th>
-              <th scope="col" className="py-2 text-left font-normal">Manager</th>
-              <th scope="col" className="py-2 font-normal">
-                Form <span className="hidden normal-case tracking-normal sm:inline">{span}</span>
+              <th scope="col" aria-sort={sorter.ariaSort("rank")} className="w-8 py-2 pl-3 text-left font-normal sm:w-10 sm:pl-4">
+                <SortButton s={sorter} col="rank" first="asc">#</SortButton>
               </th>
-              <th scope="col" className="hidden py-2 font-normal sm:table-cell">
-                <abbr title="Seasons in the league" className="no-underline">Yrs</abbr>
+              <th scope="col" aria-sort={sorter.ariaSort("name")} className="py-2 text-left font-normal">
+                <SortButton s={sorter} col="name" first="asc">Manager</SortButton>
               </th>
-              <th scope="col" className="hidden py-2 font-normal sm:table-cell">W–L</th>
-              <th scope="col" className="hidden py-2 font-normal sm:table-cell">Win %</th>
-              <th scope="col" className="w-8 py-2 font-normal sm:w-14">
-                <span className="inline-flex justify-center text-gold-ink" title="Championships">
+              <th scope="col" aria-sort={sorter.ariaSort("form")} className="py-2 font-normal">
+                <SortButton s={sorter} col="form" first="asc">
+                  Form <span className="hidden normal-case tracking-normal sm:inline">{span}</span>
+                </SortButton>
+              </th>
+              <th scope="col" aria-sort={sorter.ariaSort("yrs")} className="hidden py-2 font-normal sm:table-cell">
+                <SortButton s={sorter} col="yrs">
+                  <abbr title="Seasons in the league" className="no-underline">Yrs</abbr>
+                </SortButton>
+              </th>
+              <th scope="col" aria-sort={sorter.ariaSort("wl")} className="hidden py-2 font-normal sm:table-cell">
+                <SortButton s={sorter} col="wl">W–L</SortButton>
+              </th>
+              <th scope="col" aria-sort={sorter.ariaSort("pct")} className="hidden py-2 font-normal sm:table-cell">
+                <SortButton s={sorter} col="pct">Win %</SortButton>
+              </th>
+              <th scope="col" aria-sort={sorter.ariaSort("first")} className="w-9 py-2 font-normal sm:w-14">
+                <SortButton s={sorter} col="first" className="text-gold-ink">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                     <path d="M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3" />
                   </svg>
                   <span className="sr-only">Championships</span>
-                </span>
+                </SortButton>
               </th>
-              <th scope="col" className="w-8 py-2 font-normal sm:w-14">2nd</th>
-              <th scope="col" className="w-10 py-2 pr-3 font-normal sm:w-16 sm:pr-4">3rd</th>
+              <th scope="col" aria-sort={sorter.ariaSort("second")} className="w-9 py-2 font-normal sm:w-14">
+                <SortButton s={sorter} col="second">2nd</SortButton>
+              </th>
+              <th scope="col" aria-sort={sorter.ariaSort("third")} className="w-10 py-2 pr-3 font-normal sm:w-16 sm:pr-4">
+                <SortButton s={sorter} col="third">3rd</SortButton>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-rule">
-            {rows.map((r, i) => {
+            {sorted.map((r) => {
               const mine = r.owner === myOwner;
               return (
                 <tr key={r.owner} className={`text-center ${mine ? "bg-gold-soft/60" : ""}`}>
-                  <td className="py-2.5 pl-3 text-left font-display text-lg font-semibold text-muted sm:pl-4">{i + 1}</td>
+                  <td className="py-2.5 pl-3 text-left font-display text-lg font-semibold text-muted sm:pl-4">{r.rank}</td>
                   <td className="max-w-0 py-2.5 text-left">
                     <ManagerTag m={who(r.owner)} size={24} />
                     <div className="mt-0.5 whitespace-nowrap pl-8 text-xs text-muted tabular-nums sm:hidden">

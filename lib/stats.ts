@@ -5,6 +5,7 @@ import type { Matchup, Players } from "./sleeper";
 
 export type SeasonInput = {
   season: string;
+  leagueId: string;
   playoffStart: number;
   lastWeek: number; // last fully scored week
   slots: string[]; // starting slots in Sleeper's order (roster_positions without BN)
@@ -174,13 +175,14 @@ export function finalPlaces(s: SeasonInput) {
 
 /** Regular-season record, points and standings finish for every team in a season. */
 export function regularSeason(s: SeasonInput) {
-  const rows = new Map<number, Rec & { pf: number; rank: number }>();
+  const rows = new Map<number, Rec & { pf: number; pa: number; rank: number }>();
   for (const week of regularWeeks(s))
     for (const g of weekGames(s, week))
       for (const [me, opp] of [[g.a, g.b], [g.b, g.a]]) {
-        const r = rows.get(me.rid) ?? { w: 0, l: 0, t: 0, pf: 0, rank: 0 };
+        const r = rows.get(me.rid) ?? { w: 0, l: 0, t: 0, pf: 0, pa: 0, rank: 0 };
         me.pts > opp.pts ? r.w++ : me.pts < opp.pts ? r.l++ : r.t++;
         r.pf += me.pts;
+        r.pa += opp.pts;
         rows.set(me.rid, r);
       }
   [...rows.values()].sort((a, b) => b.w - a.w || b.t - a.t || b.pf - a.pf).forEach((r, i) => (r.rank = i + 1));

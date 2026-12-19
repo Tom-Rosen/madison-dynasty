@@ -87,6 +87,7 @@ export function useHistory() {
     if (!raw.data) return undefined;
     const seasons: SeasonInput[] = raw.data.map(({ league, rosters, winners, losers, weeks }) => ({
       season: league.season,
+      leagueId: league.league_id,
       playoffStart: Number(league.settings.playoff_week_start ?? 15),
       lastWeek: Number(league.settings.last_scored_leg ?? 0),
       slots: league.roster_positions.filter((p) => p !== "BN"),

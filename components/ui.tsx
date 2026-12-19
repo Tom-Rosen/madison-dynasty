@@ -154,3 +154,57 @@ export function ErrorCard({ error }: { error: unknown }) {
     </Card>
   );
 }
+
+export type SortDir = "asc" | "desc";
+type SortValue = number | string;
+
+/** Click-to-sort state for a table. The first click on a column uses its natural direction; the next click flips it. */
+export function useSort<K extends string>(defaultKey: K, defaultDir: SortDir = "asc") {
+  const [sort, setSort] = useState<{ key: K; dir: SortDir }>({ key: defaultKey, dir: defaultDir });
+  const toggle = (key: K, first: SortDir) => setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: first }));
+  /** Stable sort by the active column; ties keep their default order. */
+  const apply = <T,>(rows: T[], values: Record<K, (row: T) => SortValue>) => {
+    const value = values[sort.key];
+    const sign = sort.dir === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => {
+      const x = value(a);
+      const y = value(b);
+      return sign * (typeof x === "string" ? x.localeCompare(String(y), undefined, { sensitivity: "base", ignorePunctuation: true }) : x - Number(y));
+    });
+  };
+  const ariaSort = (key: K) => (sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined);
+  return { sort, toggle, apply, ariaSort, isDefault: sort.key === defaultKey && sort.dir === defaultDir };
+}
+
+/** A column header that sorts its table. Put it inside the <th>, which carries aria-sort. */
+export function SortButton<K extends string>({
+  col,
+  first = "desc",
+  s,
+  children,
+  stacked = false,
+  className = "",
+}: {
+  col: K;
+  stacked?: boolean; // tall header content (avatar over name): full-width column, no negative margin
+  first?: SortDir;
+  s: { sort: { key: K; dir: SortDir }; toggle: (key: K, first: SortDir) => void; isDefault: boolean };
+  children: ReactNode;
+  className?: string;
+}) {
+  const active = s.sort.key === col;
+  return (
+    <button
+      type="button"
+      onClick={() => s.toggle(col, first)}
+      className={`${stacked ? "flex w-full flex-col justify-end" : "-my-3 inline-flex uppercase tracking-[inherit]"} min-h-11 items-center gap-1 transition hover:text-ink ${active ? "text-ink" : ""} ${className}`}
+    >
+      {children}
+      {/* Phones are tight: only show the arrow once someone has picked a sort. */}
+      <span aria-hidden className={`text-[9px] ${active ? "" : "opacity-35"} ${active && !s.isDefault ? "" : "hidden sm:inline"}`}>
+        {active ? (s.sort.dir === "asc" ? "▲" : "▼") : "↕"}
+      </span>
+      {active && <span className="sr-only">, sorted {s.sort.dir === "asc" ? "ascending" : "descending"}</span>}
+    </button>
+  );
+}
