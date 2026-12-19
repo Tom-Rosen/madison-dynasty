@@ -1,13 +1,11 @@
 "use client";
 import { useState } from "react";
-import { useIdentity } from "@/components/identity";
 import { Card, ErrorCard, Loading, ManagerTag, PosChip, SectionTitle, SortButton, useSort } from "@/components/ui";
-import { pickLabel } from "@/lib/format";
-import { fmtPts, inSentence, useHistory, useTeams } from "@/lib/league";
+import { POSITIONS as POS_ORDER, pickLabel } from "@/lib/format";
+import { fmtPts, fmtSigned, inSentence, useHistory, useTeams } from "@/lib/league";
 import { useDraft, type Players } from "@/lib/sleeper";
 import { gradeDraft, playerPoints, type SeasonInput } from "@/lib/stats";
 
-const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
 const LIST_PREVIEW = 30;
 
 const VERDICT: Record<string, string> = {
@@ -20,9 +18,8 @@ const VERDICT: Record<string, string> = {
 /** A finished draft, graded: steals, busts, a report card per team and the full pick list. */
 export function DraftReview({ season, seasons, players }: { season: SeasonInput; seasons: SeasonInput[]; players: Players }) {
   const { data, error, isLoading } = useDraft(season.leagueId);
-  const { who } = useHistory();
+  const { who, myOwner } = useHistory();
   const { byRoster } = useTeams();
-  const { me } = useIdentity();
   const [showAll, setShowAll] = useState(false);
   const sorter = useSort<"pick" | "player" | "team" | "pos" | "pts" | "poe">("pick", "asc");
 
@@ -46,7 +43,6 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
     return `${m?.first_name ?? ""} ${m?.last_name ?? ""}`.trim() || players[id]?.n || "Unknown player";
   };
   const manager = (rid: number) => who(season.owner.get(rid) ?? "");
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
   const isMine = (rid: number) => !!myOwner && season.owner.get(rid) === myOwner;
   const label = (r: { round: number; pick_no: number }) => pickLabel(r.round, r.pick_no, perRound);
   const stillHere = (rid: number, ids: string[]) => {
@@ -88,8 +84,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
         </div>
       </div>
       <span className={`shrink-0 font-display text-lg font-semibold tabular-nums ${r.poe >= 0 ? "text-field" : "text-brick"}`}>
-        {r.poe >= 0 ? "+" : "−"}
-        {fmtPts(Math.abs(r.poe))}
+        {fmtSigned(r.poe)}
       </span>
     </li>
   );
@@ -142,8 +137,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                   <div>
                     <dt className="smallcaps text-muted">Vs. slot</dt>
                     <dd className={`font-display text-lg font-semibold tabular-nums ${t.poe >= 0 ? "text-field" : "text-brick"}`}>
-                      {t.poe >= 0 ? "+" : "−"}
-                      {fmtPts(Math.abs(t.poe))}
+                      {fmtSigned(t.poe)}
                     </dd>
                   </div>
                   <div>
@@ -271,8 +265,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                   </td>
                   <td className="hidden py-2 pr-3 text-right tabular-nums sm:table-cell">{fmtPts(r.pts)}</td>
                   <td className={`whitespace-nowrap py-2 pr-4 text-right font-semibold tabular-nums ${r.poe >= 0 ? "text-field" : "text-brick"}`}>
-                    {r.poe >= 0 ? "+" : "−"}
-                    {fmtPts(Math.abs(r.poe))}
+                    {fmtSigned(r.poe)}
                   </td>
                 </tr>
               ))}

@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { fmtMargin, fmtPts, inSentence, type Manager } from "@/lib/league";
+import { fmtMargin, fmtPts, fmtSigned, inSentence, type Manager } from "@/lib/league";
 import { series, seriesFrom, type Game } from "@/lib/stats";
-import { Avatar, ManagerTag, SortButton, useSort } from "./ui";
+import { Avatar, ManagerTag, Segmented, SortButton, useSort } from "./ui";
 
 type Detail = ReturnType<typeof seriesFrom>;
 type Open = { row: string; col: string; rect: DOMRect; pinned: boolean };
@@ -79,30 +79,14 @@ export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: st
     if (!v) return {};
     return { background: `color-mix(in srgb, ${v > 0 ? LEAD : "var(--color-brick)"} ${Math.round(8 + Math.abs(v) * 30)}%, var(--color-card))` };
   };
-  const label = (d: Detail) => (mode === "record" ? `${d.w}–${d.l}${d.t ? `–${d.t}` : ""}` : `${d.avg >= 0 ? "+" : "−"}${fmtMargin(Math.abs(d.avg))}`);
+  const label = (d: Detail) => (mode === "record" ? `${d.w}–${d.l}${d.t ? `–${d.t}` : ""}` : fmtSigned(d.avg, fmtMargin));
   const show = (row: string, col: string, el: Element, pinned: boolean) => setOpen({ row, col, rect: el.getBoundingClientRect(), pinned });
   const isOpen = (row: string, col: string) => open?.row === row && open?.col === col;
 
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Shade cells by">
-          {(
-            [
-              ["record", "Record"],
-              ["margin", "Points a game"],
-            ] as const
-          ).map(([k, text]) => (
-            <button
-              key={k}
-              aria-pressed={mode === k}
-              onClick={() => setMode(k)}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${mode === k ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-            >
-              {text}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Shade cells by" value={mode} onChange={setMode} options={[["record", "Record"], ["margin", "Points a game"]] as const} />
         <div className="flex items-center gap-2 text-xs text-muted" aria-hidden>
           Trails
           <span className="h-2.5 w-24 rounded-full bg-[linear-gradient(90deg,color-mix(in_srgb,var(--color-brick)_38%,var(--color-card)),var(--color-card),color-mix(in_srgb,#2e7d50_38%,var(--color-card)))] ring-1 ring-rule" />
@@ -110,7 +94,7 @@ export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: st
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-2xl border border-rule bg-card">
+      <div className="relative overflow-x-auto rounded-2xl border border-rule bg-card">
         <table className="w-full border-separate border-spacing-0 text-sm">
           <caption className="sr-only">Head-to-head records. Each cell is the row manager’s record against the column manager. Hover, tap or focus a cell for the full series.</caption>
           <thead>
@@ -230,8 +214,7 @@ function Scorecard({ open, d, who }: { open: Open; d: Detail; who: (owner: strin
         <div>
           <dt className="smallcaps text-muted">A game</dt>
           <dd className={`font-display text-base font-semibold ${d.avg >= 0 ? "text-field" : "text-brick"}`}>
-            {d.avg >= 0 ? "+" : "−"}
-            {fmtMargin(Math.abs(d.avg))}
+            {fmtSigned(d.avg, fmtMargin)}
           </dd>
         </div>
         <div>

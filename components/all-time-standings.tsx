@@ -1,21 +1,17 @@
 "use client";
-import { ordinal, useHistory, useTeams } from "@/lib/league";
+import { ordinal, useHistory } from "@/lib/league";
 import { managerCareer } from "@/lib/stats";
-import { useIdentity } from "./identity";
 import { Card, ManagerTag, SectionTitle, SortButton, useSort } from "./ui";
 
 type Career = ReturnType<typeof managerCareer>;
 
 /** Every manager's career on Sleeper: finishes by season, record, and podium counts. */
 export function AllTimeStandings() {
-  const { seasons, managers, who, error, isLoading } = useHistory();
-  const { byRoster } = useTeams();
-  const { me } = useIdentity();
+  const { seasons, managers, who, myOwner, error, isLoading } = useHistory();
   const sorter = useSort<"rank" | "name" | "form" | "yrs" | "wl" | "pct" | "first" | "second" | "third">("rank", "asc");
   if (error) return null; // this season's standings above don't depend on history
   if (isLoading || !seasons || !managers) return <div className="skeleton mt-10 h-72" aria-busy="true" aria-label="Loading all-time standings" />;
 
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
   const owners = new Set(seasons.flatMap((s) => [...s.owner.values()]));
   const rows = [...owners]
     .map((owner) => {

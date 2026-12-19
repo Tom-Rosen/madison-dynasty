@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { buildPickTable, futureSeasons } from "./picks";
+import { useIdentity } from "@/components/identity";
 import type { SeasonInput } from "./stats";
 import { avatarUrl, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster } from "./sleeper";
 
@@ -82,7 +83,8 @@ export type Manager = { name: string; avatar: string | null; rosterId?: number }
 export function useHistory() {
   const raw = useSeasons();
   const players = usePlayers();
-  const { teams } = useTeams();
+  const { teams, byRoster } = useTeams();
+  const { me } = useIdentity();
   const data = useMemo(() => {
     if (!raw.data) return undefined;
     const seasons: SeasonInput[] = raw.data.map(({ league, rosters, winners, losers, weeks }) => ({
@@ -106,7 +108,9 @@ export function useHistory() {
     return { seasons, managers };
   }, [raw.data, teams]);
   const who = (owner: string): Manager => data?.managers.get(owner) ?? { name: "A former manager", avatar: null };
-  return { ...data, who, players: players.data, error: raw.error, isLoading: !data || !players.data || !teams };
+  // The Sleeper user behind the signed-in team, for highlighting "you" across seasons
+  const myOwner = (me ? byRoster.get(me)?.roster.owner_id : undefined) ?? undefined;
+  return { ...data, who, myOwner, players: players.data, error: raw.error, isLoading: !data || !players.data || !teams };
 }
 
 /** Lowercase letters and digits only, so “Why not me” matches why not me. */
@@ -119,6 +123,9 @@ export const fmtPts = (n: number) => n.toLocaleString("en-US", { minimumFraction
 
 /** Margins under a point get hundredths, so a 0.04-point game doesn't read as a tie. */
 export const fmtMargin = (n: number) => (n < 1 ? n.toFixed(2) : fmtPts(n));
+
+/** "+12.4" or "−3.0" (true minus sign); pass fmtMargin for hundredths on small gaps. */
+export const fmtSigned = (n: number, fmt: (n: number) => string = fmtPts) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
 
 export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
   `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;

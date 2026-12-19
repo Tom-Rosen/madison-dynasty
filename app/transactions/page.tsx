@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, Segmented } from "@/components/ui";
 import { useTeams, type Team } from "@/lib/league";
 import { usePlayers, useTransactions, type Players, type Transaction } from "@/lib/sleeper";
 
@@ -30,18 +30,7 @@ export default function Transactions() {
       </PageHeader>
 
       <div className="sticky top-0 z-10 -mx-4 mb-5 flex flex-wrap items-center gap-2 bg-paper/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
-        <div className="inline-flex rounded-full border border-rule bg-card p-1" aria-label="Show">
-          {([["trades", `Trades · ${trades.length}`], ["moves", `Waivers & FA · ${moves.length}`]] as const).map(([k, label]) => (
-            <button
-              key={k}
-              aria-pressed={tab === k}
-              onClick={() => setTab(k)}
-              className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${tab === k ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Show" value={tab} onChange={setTab} options={[["trades", `Trades · ${trades.length}`], ["moves", `Waivers & FA · ${moves.length}`]] as const} />
         {me != null && (
           <label className="ml-auto flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-brick" />

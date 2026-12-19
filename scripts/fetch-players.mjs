@@ -1,24 +1,47 @@
 // Downloads Sleeper's full NFL player list (~5 MB) and writes a trimmed copy to public/players.json.
 // Run by the deploy workflow before every build (and daily on a schedule). Locally: `npm run players`.
+// If Sleeper is down or sends a short list, PLAYERS_FALLBACK_URL (the live site's copy) is reused so deploys aren't blocked.
 import { writeFile, mkdir } from "node:fs/promises";
 
 const POSITIONS = new Set(["QB", "RB", "WR", "TE", "K", "DEF"]);
 
-const res = await fetch("https://api.sleeper.app/v1/players/nfl");
-if (!res.ok) throw new Error(`Sleeper /players/nfl failed: ${res.status}`);
-const all = await res.json();
-
-const out = {};
-for (const [id, p] of Object.entries(all)) {
-  // Two-way players (e.g. a DB with WR eligibility) count under their first fantasy-relevant position
-  const pos = [p.position, ...(p.fantasy_positions ?? [])].find((x) => POSITIONS.has(x));
-  if (!pos) continue;
-  const name = pos === "DEF" ? `${p.first_name} ${p.last_name}` : p.full_name ?? `${p.first_name} ${p.last_name}`;
-  // Short keys keep the file small: n=name, p=position, t=NFL team, a=age
-  out[id] = { n: name, p: pos, t: p.team ?? null, a: p.age ?? null };
+function check(players, source) {
+  const n = Object.keys(players ?? {}).length;
+  if (n < 1000) throw new Error(`${source} returned only ${n} players; refusing to use it`);
+  return players;
 }
 
-if (Object.keys(out).length < 1000) throw new Error("Player list looks truncated; refusing to overwrite");
+async function fromSleeper() {
+  const res = await fetch("https://api.sleeper.app/v1/players/nfl");
+  if (!res.ok) throw new Error(`Sleeper /players/nfl failed: ${res.status}`);
+  const out = {};
+  for (const [id, p] of Object.entries(await res.json())) {
+    // Two-way players (e.g. a DB with WR eligibility) count under their first fantasy-relevant position
+    const pos = [p.position, ...(p.fantasy_positions ?? [])].find((x) => POSITIONS.has(x));
+    if (!pos) continue;
+    const name = pos === "DEF" ? `${p.first_name} ${p.last_name}` : p.full_name ?? `${p.first_name} ${p.last_name}`;
+    // Short keys keep the file small: n=name, p=position, t=NFL team, a=age
+    out[id] = { n: name, p: pos, t: p.team ?? null, a: p.age ?? null };
+  }
+  return check(out, "Sleeper");
+}
+
+async function fromLiveSite(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} failed: ${res.status}`);
+  return check(await res.json(), url);
+}
+
+let players;
+try {
+  players = await fromSleeper();
+} catch (e) {
+  const fallback = process.env.PLAYERS_FALLBACK_URL;
+  if (!fallback) throw e;
+  console.warn(`${e.message}. Reusing the published list from ${fallback}`);
+  players = await fromLiveSite(fallback);
+}
+
 await mkdir("public", { recursive: true });
-await writeFile("public/players.json", JSON.stringify(out));
-console.log(`Wrote ${Object.keys(out).length} players to public/players.json`);
+await writeFile("public/players.json", JSON.stringify(players));
+console.log(`Wrote ${Object.keys(players).length} players to public/players.json`);

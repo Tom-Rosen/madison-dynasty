@@ -1,16 +1,12 @@
 "use client";
-import { useIdentity } from "@/components/identity";
 import { Card, ManagerTag, SortButton, useSort } from "@/components/ui";
-import { fmtPts, ordinal, useHistory, useTeams } from "@/lib/league";
+import { fmtPts, ordinal, useHistory } from "@/lib/league";
 import { finalPlaces, regularSeason, type SeasonInput } from "@/lib/stats";
 
 /** One season's regular-season table plus where everyone finally finished. */
 export function SeasonStandings({ season }: { season: SeasonInput }) {
-  const { who } = useHistory();
-  const { byRoster } = useTeams();
-  const { me } = useIdentity();
+  const { who, myOwner } = useHistory();
   const sorter = useSort<"rank" | "team" | "wl" | "pf" | "pa" | "finish">("rank", "asc");
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
 
   const places = finalPlaces(season);
   const teams = season.owner.size;

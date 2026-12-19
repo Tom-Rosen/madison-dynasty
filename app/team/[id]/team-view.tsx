@@ -6,7 +6,7 @@ import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/com
 import { fmtPts, ordinal, record, usePickTable, useTeams } from "@/lib/league";
 import { usePlayers } from "@/lib/sleeper";
 
-const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
+import { POSITIONS as POS_ORDER } from "@/lib/format";
 const SLOT_LABEL: Record<string, string> = { SUPER_FLEX: "SF", FLEX: "FLX", REC_FLEX: "RFX", WRRB_FLEX: "W/R" };
 
 export function TeamView({ rosterId }: { rosterId: number }) {

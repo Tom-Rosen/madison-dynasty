@@ -1,5 +1,6 @@
 "use client";
 // Every Sleeper call lives here. Pages use these hooks and never call fetch directly.
+import { useMemo } from "react";
 import useSWR from "swr";
 import { BASE_PATH, LEAGUE_ID } from "./config";
 import type { BracketMatch } from "./bracket";
@@ -113,30 +114,59 @@ export type SeasonData = {
   weeks: Map<number, Matchup[]>; // every fully scored week
 };
 
-/** Every season of the league, newest first, following previous_league_id back to the first Sleeper season. */
+async function fetchSeason(league: League): Promise<SeasonData> {
+  const base = `${API}/league/${league.league_id}`;
+  const weekNums = Array.from({ length: Number(league.settings.last_scored_leg ?? 0) }, (_, i) => i + 1);
+  const [users, rosters, winners, losers, lists] = await Promise.all([
+    get<User[]>(`${base}/users`),
+    get<Roster[]>(`${base}/rosters`),
+    get<BracketMatch[]>(`${base}/winners_bracket`),
+    get<BracketMatch[]>(`${base}/losers_bracket`),
+    Promise.all(weekNums.map((w) => get<Matchup[]>(`${base}/matchups/${w}`))),
+  ]);
+  return { league, users, rosters, winners: winners ?? [], losers: losers ?? [], weeks: new Map(weekNums.map((w, i) => [w, lists[i]])) };
+}
+
+/**
+ * Every season of the league, newest first, following previous_league_id back to the first Sleeper season.
+ * Completed seasons never change, so they load once; only a season still being played refreshes every 10 minutes.
+ */
 export function useSeasons() {
-  return useSWR(
-    ["seasons", LEAGUE_ID],
+  const chain = useSWR(
+    ["league-chain", LEAGUE_ID],
     async () => {
-      const seasons: SeasonData[] = [];
+      const leagues: League[] = [];
       for (let id: string | null = LEAGUE_ID; id && id !== "0"; ) {
         const league: League = await get<League>(`${API}/league/${id}`);
-        const base = `${API}/league/${id}`;
-        const weekNums = Array.from({ length: Number(league.settings.last_scored_leg ?? 0) }, (_, i) => i + 1);
-        const [users, rosters, winners, losers, lists] = await Promise.all([
-          get<User[]>(`${base}/users`),
-          get<Roster[]>(`${base}/rosters`),
-          get<BracketMatch[]>(`${base}/winners_bracket`),
-          get<BracketMatch[]>(`${base}/losers_bracket`),
-          Promise.all(weekNums.map((w) => get<Matchup[]>(`${base}/matchups/${w}`))),
-        ]);
-        seasons.push({ league, users, rosters, winners: winners ?? [], losers: losers ?? [], weeks: new Map(weekNums.map((w, i) => [w, lists[i]])) });
+        leagues.push(league);
         id = league.previous_league_id;
       }
-      return seasons;
+      return leagues;
     },
-    { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
+    { dedupingInterval: 60 * MIN, refreshInterval: 60 * MIN, revalidateOnFocus: false }
   );
+  const done = chain.data?.filter((l) => l.status === "complete");
+  const live = chain.data?.filter((l) => l.status !== "complete");
+  const past = useSWR(done ? ["seasons-done", ...done.map((l) => l.league_id)] : null, () => Promise.all(done!.map(fetchSeason)), {
+    revalidateIfStale: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
+  // Re-read the league itself too, so a newly scored week shows up on the next refresh.
+  const current = useSWR(
+    live ? ["seasons-live", ...live.map((l) => l.league_id)] : null,
+    () => Promise.all(live!.map((l) => get<League>(`${API}/league/${l.league_id}`).then(fetchSeason))),
+    {
+      dedupingInterval: 10 * MIN,
+      refreshInterval: 10 * MIN,
+      revalidateOnFocus: false,
+    }
+  );
+  const data = useMemo(
+    () => (past.data && current.data ? [...current.data, ...past.data].sort((a, b) => Number(b.league.season) - Number(a.league.season)) : undefined),
+    [past.data, current.data]
+  );
+  return { data, error: chain.error || past.error || current.error };
 }
 
 export type Draft = {

@@ -29,13 +29,20 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run players
       - id: pages
         uses: actions/configure-pages@v5
+      - run: npm run players
+        env:
+          # If Sleeper's player list is down, reuse the copy the live site already serves
+          PLAYERS_FALLBACK_URL: ${{ steps.pages.outputs.base_url }}/players.json
+      # Follow the league when it renews for a new season (Sleeper gives each season a new league ID)
+      - id: league
+        run: echo "id=$(node scripts/resolve-league.mjs)" >> "$GITHUB_OUTPUT"
       - run: npm run build
         env:
           # "/<repo>" for a project site, "" for a custom domain or <user>.github.io repo
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          NEXT_PUBLIC_SLEEPER_LEAGUE_ID: ${{ steps.league.outputs.id }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out

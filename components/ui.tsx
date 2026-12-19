@@ -208,3 +208,45 @@ export function SortButton<K extends string>({
     </button>
   );
 }
+
+/**
+ * A row of pill buttons where exactly one is on (tabs, seasons, weeks, modes). Uses aria-pressed rather than
+ * tab roles because each choice just filters the same page.
+ */
+export function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+  display = false,
+  dividerAt,
+  scroll = false,
+  className = "",
+}: {
+  label: string;
+  options: readonly (readonly [T, ReactNode])[];
+  value: T;
+  onChange: (v: T) => void;
+  display?: boolean; // years set in the display face
+  dividerAt?: number; // index that starts a second group, e.g. future seasons after past ones
+  scroll?: boolean; // one row that scrolls sideways (wrap it in an overflow-x-auto parent) instead of wrapping
+  className?: string;
+}) {
+  return (
+    <div className={`${scroll ? "flex w-max" : "inline-flex flex-wrap"} gap-1 rounded-full border border-rule bg-card p-1 ${className}`} role="group" aria-label={label}>
+      {options.map(([v, text], i) => (
+        <button
+          key={String(v)}
+          type="button"
+          aria-pressed={v === value}
+          onClick={() => onChange(v)}
+          className={`min-h-11 min-w-11 rounded-full px-4 font-semibold transition ${display ? "font-display text-base" : "text-sm"} ${
+            v === value ? "bg-ink text-paper" : "text-muted hover:text-ink"
+          } ${i === dividerAt ? "ml-1 border-l border-rule" : ""}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}

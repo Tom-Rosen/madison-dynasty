@@ -1,6 +1,7 @@
 // Pure league math (no React, no fetch) so it runs under `node --test`: best lineups, weekly awards,
 // power ratings, the record book, head-to-head and manager careers.
 import { placements, roundWeek, type BracketMatch } from "./bracket.ts";
+import { POSITIONS } from "./format.ts";
 import type { Matchup, Players } from "./sleeper";
 
 export type SeasonInput = {
@@ -69,7 +70,6 @@ export function playerWeeks(m: Matchup, players: Players): PlayerWeek[] {
   return (m.players ?? []).map((id) => ({ id, pos: players[id]?.p ?? "?", pts: m.players_points?.[id] ?? 0, started: started.has(id) }));
 }
 
-const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DEF"];
 
 /** The week's awards: high and low, blowout and closest, lineup efficiency, the worst start/sit call and the best player at each position. */
 export function weekReport(s: SeasonInput, week: number, players: Players) {

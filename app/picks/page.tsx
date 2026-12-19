@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, SortButton, useSort } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, Segmented, SortButton, useSort } from "@/components/ui";
 import { inSentence, useHistory, usePickTable, useTeams } from "@/lib/league";
 import { DraftReview } from "./draft-review";
 
@@ -22,18 +22,7 @@ export default function PickBoard() {
   const season = chosen ?? seasons[0];
   const pastSeason = past.find((s) => s.season === season);
   const selector = (
-    <div className="inline-flex flex-wrap rounded-full border border-rule bg-card p-1" role="group" aria-label="Draft season">
-      {[...past.map((s) => s.season), ...seasons].map((s, i) => (
-        <button
-          key={s}
-          aria-pressed={s === season}
-          onClick={() => setChosen(s)}
-          className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"} ${i === past.length && past.length ? "ml-1 border-l border-rule" : ""}`}
-        >
-          {s}
-        </button>
-      ))}
-    </div>
+    <Segmented label="Draft season" display value={season} onChange={setChosen} dividerAt={past.length || undefined} options={[...past.map((s) => s.season), ...seasons].map((s) => [s, s] as const)} />
   );
 
   if (pastSeason)

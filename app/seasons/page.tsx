@@ -1,8 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { useIdentity } from "@/components/identity";
-import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, SortButton, useSort } from "@/components/ui";
-import { fmtMargin, fmtPts, inSentence, useHistory, useTeams } from "@/lib/league";
+import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, Segmented, SortButton, useSort } from "@/components/ui";
+import { fmtMargin, fmtPts, inSentence, useHistory } from "@/lib/league";
 import type { Players } from "@/lib/sleeper";
 import { allPlay, finalPlaces, margin, powerRatings, regularSeason, weekReport, type Game, type SeasonInput } from "@/lib/stats";
 import { DraftBoard } from "./draft-tab";
@@ -25,7 +24,6 @@ export default function SeasonsPage() {
 
   const season = seasons.find((s) => s.season === year) ?? seasons[0];
   const champ = [...finalPlaces(season)].find(([, p]) => p === 1)?.[0];
-  const pill = (on: boolean) => `min-h-11 rounded-full px-4 text-sm font-semibold transition ${on ? "bg-ink text-paper" : "text-muted hover:text-ink"}`;
 
   return (
     <>
@@ -39,29 +37,18 @@ export default function SeasonsPage() {
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         {seasons.length > 1 && (
-          <div className="flex gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a season">
-            {seasons.map((s) => (
-              <button
-                key={s.season}
-                aria-pressed={s === season}
-                onClick={() => {
-                  setYear(s.season);
-                  setWeek(undefined);
-                }}
-                className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-              >
-                {s.season}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Choose a season"
+            display
+            value={season.season}
+            onChange={(y) => {
+              setYear(y);
+              setWeek(undefined);
+            }}
+            options={seasons.map((s) => [s.season, s.season] as const)}
+          />
         )}
-        <div className="flex gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a view">
-          {TABS.map(([k, label]) => (
-            <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)} className={pill(tab === k)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Choose a view" value={tab} onChange={setTab} options={TABS} />
       </div>
 
       {tab === "standings" && <SeasonStandings season={season} />}
@@ -70,18 +57,13 @@ export default function SeasonsPage() {
         (season.lastWeek ? (
           <>
             <div className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-              <div className="flex w-max gap-1 rounded-full border border-rule bg-card p-1" role="group" aria-label="Choose a week">
-                {Array.from({ length: season.lastWeek }, (_, i) => season.lastWeek - i).map((w) => (
-                  <button
-                    key={w}
-                    aria-pressed={w === (week ?? season.lastWeek)}
-                    onClick={() => setWeek(w)}
-                    className={`min-h-11 min-w-11 rounded-full px-3 text-sm font-semibold transition ${w === (week ?? season.lastWeek) ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-                  >
-                    {w}
-                  </button>
-                ))}
-              </div>
+              <Segmented
+                label="Choose a week"
+                scroll
+                value={week ?? season.lastWeek}
+                onChange={setWeek}
+                options={Array.from({ length: season.lastWeek }, (_, i) => season.lastWeek - i).map((w) => [w, w] as const)}
+              />
             </div>
             <Report season={season} week={week ?? season.lastWeek} players={players} />
             <PowerRankings season={season} week={week ?? season.lastWeek} />
@@ -193,10 +175,7 @@ function GameLine({ g, name }: { g: Game; name: (rid: number) => string }) {
 }
 
 function PowerRankings({ season, week }: { season: SeasonInput; week: number }) {
-  const { who } = useHistory();
-  const { me } = useIdentity();
-  const { byRoster } = useTeams();
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
+  const { who, myOwner } = useHistory();
   const sorter = useSort<"rank" | "team" | "rating" | "field" | "luck">("rank", "asc");
   const through = Math.min(week, season.playoffStart - 1);
   const now = powerRatings(season, through);

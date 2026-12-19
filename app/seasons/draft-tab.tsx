@@ -1,7 +1,6 @@
 "use client";
-import { useIdentity } from "@/components/identity";
 import { Card, ErrorCard, Loading, ManagerTag, PosChip } from "@/components/ui";
-import { inSentence, useHistory, useTeams } from "@/lib/league";
+import { inSentence, useHistory } from "@/lib/league";
 import { useDraft, type DraftPick, type Players } from "@/lib/sleeper";
 import type { SeasonInput } from "@/lib/stats";
 import { pickLabel } from "@/lib/format";
@@ -11,16 +10,13 @@ const PREVIEW = 8; // picks shown per team before "show all" on long startup dra
 /** Every team's haul from one season's draft, teams ordered by their first pick. */
 export function DraftBoard({ season, players }: { season: SeasonInput; players: Players }) {
   const { data, error, isLoading } = useDraft(season.leagueId);
-  const { who } = useHistory();
-  const { byRoster } = useTeams();
-  const { me } = useIdentity();
+  const { who, myOwner } = useHistory();
   if (error) return <ErrorCard error={error} />;
   if (isLoading) return <Loading rows={4} />;
   if (!data || !data.picks.length) return <Card className="p-6 text-muted">No draft on Sleeper for {season.season}.</Card>;
 
   const { draft, picks } = data;
   const perRound = picks.filter((p) => p.round === 1).length || season.owner.size;
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id : undefined;
   const byTeam = new Map<number, DraftPick[]>();
   for (const p of [...picks].sort((a, b) => a.pick_no - b.pick_no)) byTeam.set(p.roster_id, [...(byTeam.get(p.roster_id) ?? []), p]);
   const teams = [...byTeam].sort((a, b) => a[1][0].pick_no - b[1][0].pick_no);

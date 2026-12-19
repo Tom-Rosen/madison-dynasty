@@ -1,9 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
-import { useIdentity } from "@/components/identity";
 import { RivalryGrid } from "@/components/rivalry-grid";
 import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle } from "@/components/ui";
-import { fmtMargin, fmtPts, inSentence, useHistory, useTeams, type Manager } from "@/lib/league";
+import { fmtMargin, fmtPts, inSentence, useHistory, type Manager } from "@/lib/league";
 import { finalPlaces, margin, recordBook, seasonGames, series, type Game, type Side } from "@/lib/stats";
 
 export default function HallOfFamePage() {
@@ -179,9 +178,7 @@ function GameRecord({ label, rows, who }: { label: string; rows: Game[]; who: (o
 }
 
 function HeadToHead() {
-  const { seasons, who } = useHistory();
-  const { byRoster } = useTeams();
-  const { me } = useIdentity();
+  const { seasons, who, myOwner } = useHistory();
   if (!seasons) return null;
   const games = seasons.flatMap(seasonGames);
   const lopsided = [...series(games)].sort((x, y) => Math.abs(y.aw - y.bw) - Math.abs(x.aw - x.bw) || y.games.length - x.games.length)[0];
@@ -199,7 +196,7 @@ function HeadToHead() {
           </>
         )}
       </p>
-      <RivalryGrid games={games} who={who} me={me ? byRoster.get(me)?.roster.owner_id ?? undefined : undefined} />
+      <RivalryGrid games={games} who={who} me={myOwner} />
     </section>
   );
 }
