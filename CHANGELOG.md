@@ -1,0 +1,43 @@
+# Changelog
+
+What changed on the Madison Dynasty site, newest first.
+
+## 2026-12-18
+
+### Graded moves
+- **Every trade gets a grade for both sides.** Trades are judged on the fantasy points each team has gotten since the deal, counted only while the player is on the team that received him. Tiers run from 🚨 Highway robbery and 🥷 Steal through 🤝 Fair deal down to 🫠 Got took and 🐑 Fleeced. Deals with almost no points yet are ⏳ too early to tell.
+- **A one-liner for every trade**, matched to how lopsided it was.
+- **Draft picks in trades are valued too.** A pick that's been used counts the player it became. A future pick counts what this year's rookies from that round have scored.
+- **Waiver and free-agent pickups are graded** on the points they put in the starting lineup: 🏆 League winner, 💎 Waiver gem, 👍 Solid add, 🩹 Spot starter, 🎬 Cameo. Pickups that never started are 📦 Stashed if still rostered, or 🌀 Churn if already cut.
+- **Drop regrets:** 😬 a note when a dropped player went on to score 40+ points for someone else.
+- **Trade market and Waiver wire leaderboards** at the top of each Moves tab: net points from trades, and lineup points, adds and FAAB spent from pickups.
+
+### Behind the scenes
+- The site switches to the new league on its own when the league renews each season.
+- Deploys keep working when Sleeper's player list is down.
+- Finished seasons load once instead of refreshing every 10 minutes.
+- The Hall of Fame no longer scrolls sideways on phones.
+
+### Graded drafts
+- **2025 and 2026 tabs on the Pick Board** open a review of that draft instead of the ownership board.
+- **Steals and busts:** each pick is compared with the same slot at its position (the fifth WR taken against the fifth-best WR the draft produced).
+- **Report cards** with a letter grade per team: points vs. slot, class points, how many picks are still rostered, and best and worst pick.
+- **Draft notes:** first pick at each position, the draft-day dealer, and the most and least loyal to their picks.
+- A sortable table of every pick.
+
+### Seasons and sorting
+- **Seasons page** (it replaced the Week tab) with a year selector and three views: standings, week by week, and that year's draft.
+- **Every table sorts** by its columns.
+- **All-time standings** at the bottom of the Standings page: record, win %, titles, and 2nd and 3rd place finishes.
+- History is now the **Hall of Fame**.
+
+### League history
+- **Head-to-head rivalry grid:** every manager against every other, with hover or tap scorecards for the full series.
+- **Week report** (high and low scores, blowouts, close games) and **power rankings**.
+- **Record book**, **manager files** and **champion plaques**.
+
+### The first version
+- Standings, team pages (roster by position, starters, taxi, IR, future picks), the trade and waiver log, and the future pick board.
+- Sign in with your team name, or as a guest, to highlight your team across the site.
+- A playoff-aware home page with the bracket and the Toilet Bowl.
+- Built for phones first, with accessibility passes on contrast, text size and tap targets.
