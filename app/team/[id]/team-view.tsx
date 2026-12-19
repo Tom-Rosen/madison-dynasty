@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/components/ui";
-import { ordinal, record, usePickTable, useTeams } from "@/lib/league";
+import { fmtPts, ordinal, record, usePickTable, useTeams } from "@/lib/league";
 import { usePlayers } from "@/lib/sleeper";
 
 const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
@@ -17,7 +17,13 @@ export function TeamView({ rosterId }: { rosterId: number }) {
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !league) return <Loading />;
   const team = byRoster.get(rosterId);
-  if (!team) return <p className="text-muted">No team with that ID.</p>;
+  if (!team)
+    return (
+      <p className="text-muted">
+        No team lives here. The league has {byRoster.size} teams;{" "}
+        <Link href="/" className="font-semibold text-ink underline underline-offset-4">pick one from the standings</Link>.
+      </p>
+    );
 
   const r = team.roster;
   const starters = r.starters ?? [];
@@ -48,18 +54,20 @@ export function TeamView({ rosterId }: { rosterId: number }) {
         <div className="flex items-center gap-4 sm:gap-6">
           <Avatar src={team.avatar} name={team.name} size={76} className="ring-4 ring-card" />
           <div className="min-w-0">
-            <div className="smallcaps text-brick">
-              {ordinal(team.rank)} place{isMine && " · Your team"}
+            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight break-words sm:text-5xl">{team.name}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
+              <span>@{team.owner}</span>
+              <span aria-hidden>·</span>
+              <span className="font-semibold text-brick">{ordinal(team.rank)} place</span>
+              {isMine && <span className="smallcaps rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper">Your team</span>}
             </div>
-            <h1 className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight break-words sm:text-5xl">{team.name}</h1>
-            <div className="mt-1 text-sm text-muted">@{team.owner}</div>
           </div>
         </div>
         <dl className="mt-6 grid grid-cols-4 divide-x divide-rule rounded-2xl border border-rule bg-card py-3 text-center">
           {[
             ["Record", record(team)],
-            ["PF", team.pf.toFixed(1)],
-            ["PA", team.pa.toFixed(1)],
+            ["PF", fmtPts(team.pf)],
+            ["PA", fmtPts(team.pa)],
             ["Avg age", avgAge],
           ].map(([k, v]) => (
             <div key={k} className="px-1">
@@ -90,7 +98,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
                   id === "0" ? (
                     <li key={i} className="flex items-center gap-3 py-2.5 text-muted">
                       <span className="smallcaps w-8">{SLOT_LABEL[slots[i]] ?? slots[i]}</span>
-                      <span className="italic">Empty</span>
+                      <span className="italic">Empty slot</span>
                     </li>
                   ) : (
                     <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
@@ -98,7 +106,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
                 )}
               </ul>
             ) : (
-              <p className="text-sm text-muted">No lineup set.</p>
+              <p className="text-sm text-muted">No lineup set. Bold strategy.</p>
             )}
           </Card>
 
@@ -128,7 +136,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
             {taxi.length ? (
               <ul className="divide-y divide-rule/70">{taxi.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
             ) : (
-              <p className="text-sm text-muted">Empty</p>
+              <p className="text-sm text-muted">Empty. Nobody stashed here.</p>
             )}
           </Card>
 
@@ -137,7 +145,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
             {ir.length ? (
               <ul className="divide-y divide-rule/70">{ir.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
             ) : (
-              <p className="text-sm text-muted">Empty</p>
+              <p className="text-sm text-muted">Nobody hurt. Enjoy it while it lasts.</p>
             )}
           </Card>
 
@@ -153,7 +161,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
                     <div key={season}>
                       <div className="flex items-baseline justify-between">
                         <span className="font-display text-lg font-semibold">{season}</span>
-                        <span className="text-xs text-muted">{list.length} picks</span>
+                        <span className="text-xs text-muted">{list.length} {list.length === 1 ? "pick" : "picks"}</span>
                       </div>
                       <ul className="mt-1 flex flex-wrap gap-1.5">
                         {list.map((c) => {
@@ -168,7 +176,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
                             </li>
                           );
                         })}
-                        {!list.length && <li className="text-xs text-muted">None</li>}
+                        {!list.length && <li className="text-xs text-muted">None. Sold for parts.</li>}
                       </ul>
                     </div>
                   );

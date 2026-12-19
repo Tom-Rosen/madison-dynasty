@@ -25,8 +25,8 @@ export default function Transactions() {
 
   return (
     <>
-      <PageHeader kicker="League wire" title="Transactions">
-        Every trade, waiver claim and free-agent pickup this season.
+      <PageHeader title="Moves">
+        Every trade, waiver claim and free-agent pickup this season. Receipts, basically.
       </PageHeader>
 
       <div className="sticky top-0 z-10 -mx-4 mb-5 flex flex-wrap items-center gap-2 bg-paper/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
@@ -54,7 +54,15 @@ export default function Transactions() {
       {!txs || !byRoster.size ? (
         <Loading />
       ) : list.length === 0 ? (
-        <Card className="p-8 text-center text-muted">Nothing here yet.</Card>
+        <Card className="p-8 text-center text-muted">
+          {tab === "trades"
+            ? onlyMine
+              ? "You haven’t made a single trade this season. Bold strategy, standing perfectly still."
+              : "No trades yet. Ten managers, zero courage."
+            : onlyMine
+              ? "No waiver or free-agent moves from you yet. Fully committed to this roster, apparently."
+              : "No waiver or free-agent moves yet."}
+        </Card>
       ) : tab === "trades" ? (
         <div className="space-y-4">
           {list.map((t, i) => (
@@ -109,7 +117,9 @@ function TradeCard({ t, byRoster, players, me, delay }: { t: Transaction; byRost
                     <span className="font-medium">
                       {p.season} Round {p.round}
                     </span>
-                    {p.roster_id !== rid && <span className="ml-auto truncate text-xs text-muted">{byRoster.get(p.roster_id)?.name}’s</span>}
+                    <span className="ml-auto truncate text-xs text-muted">
+                      {p.roster_id === rid ? "own pick, reacquired" : `${byRoster.get(p.roster_id)?.name}’s pick`}
+                    </span>
                   </li>
                 ))}
                 {faab > 0 && (
@@ -118,7 +128,7 @@ function TradeCard({ t, byRoster, players, me, delay }: { t: Transaction; byRost
                     <span className="font-medium">${faab} FAAB</span>
                   </li>
                 )}
-                {!gets.length && !picks.length && !faab && <li className="text-sm text-muted italic">Nothing</li>}
+                {!gets.length && !picks.length && !faab && <li className="text-sm text-muted italic">Nothing. A charitable donation.</li>}
               </ul>
             </div>
           );

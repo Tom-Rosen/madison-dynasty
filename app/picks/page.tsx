@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
-import { usePickTable, useTeams } from "@/lib/league";
+import { inSentence, usePickTable, useTeams } from "@/lib/league";
 
 export default function PickBoard() {
   const { me } = useIdentity();
@@ -27,8 +27,9 @@ export default function PickBoard() {
 
   return (
     <>
-      <PageHeader kicker="Future capital" title="Pick Board">
-        Who owns every rookie pick for the next {seasons.length} drafts. Highlighted picks have changed hands.
+      <PageHeader title="Pick Board">
+        Who owns every rookie pick for the next {seasons.length} drafts. Gold picks have changed hands. Follow them to find
+        out who’s rebuilding and who’s pretending not to.
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -45,7 +46,7 @@ export default function PickBoard() {
             </button>
           ))}
         </div>
-        <span className="text-sm text-muted">{tradedCount} traded · tap a pick to open its owner</span>
+        <span className="text-sm text-muted">{tradedCount} traded. Tap a gold pick to see its owner.</span>
       </div>
 
       <Card className="mb-8 overflow-x-auto">
@@ -92,7 +93,8 @@ export default function PickBoard() {
                           title={`${season} round ${r}: kept by ${t.name}`}
                           className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold ${mine ? "bg-field text-paper" : "text-ink/25"}`}
                         >
-                          {mine ? "You" : "●"}
+                          <span aria-hidden>{mine ? "You" : "●"}</span>
+                          <span className="sr-only">Kept by {t.name}</span>
                         </span>
                       )}
                     </td>
@@ -105,6 +107,7 @@ export default function PickBoard() {
       </Card>
 
       <SectionTitle aside={`${baseline} each to start`}>Picks held, {seasons[0]}–{seasons[seasons.length - 1]}</SectionTitle>
+      <p className="mb-4 text-sm text-muted">{hoardLine(totals, baseline)}</p>
       <ol className="space-y-2">
         {totals.map(({ team, n }) => (
           <li key={team.rosterId} className="flex items-center gap-3">
@@ -123,4 +126,20 @@ export default function PickBoard() {
       </ol>
     </>
   );
+}
+
+/** Data-true roast of the biggest hoarders and the most all-in teams (ties named together). */
+function hoardLine(totals: { team: { name: string }; n: number }[], baseline: number) {
+  const max = totals[0].n;
+  const min = totals[totals.length - 1].n;
+  if (max === min) return "Everyone still has exactly what they started with. Nobody here trades.";
+  const names = (n: number) => {
+    const list = totals.filter((t) => t.n === n).map((t) => inSentence(t.team.name));
+    return list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+  };
+  const tied = (n: number) => totals.filter((t) => t.n === n).length > 1;
+  const parts: string[] = [];
+  if (max > baseline) parts.push(`${names(max)} ${tied(max) ? "are" : "is"} hoarding ${max}${tied(max) ? " each" : ""}.`);
+  if (min < baseline) parts.push(`${names(min)} ${tied(min) ? "are" : "is"} down to ${min} and clearly going for it now.`);
+  return parts.join(" ");
 }

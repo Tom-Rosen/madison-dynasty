@@ -3,13 +3,12 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader } from "@/components/ui";
-import { ordinal, record, useTeams, type Team } from "@/lib/league";
-
-const fmt = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+import { fmtPts as fmt, inSentence, ordinal, record, usePickTable, useTeams, type Team } from "@/lib/league";
 
 export default function Standings() {
   const { me } = useIdentity();
   const { league, teams, error, isLoading } = useTeams();
+  const picks = usePickTable();
 
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !teams || !league) return <Loading rows={10} />;
@@ -20,11 +19,20 @@ export default function Standings() {
 
   return (
     <>
-      <PageHeader kicker={`${league.season} season`} title="Standings">
-        Ranked by wins, then points for.
+      <PageHeader title="Standings">
+        {inSentence(teams[0].name)} sits on top at {record(teams[0])}. {inSentence(teams[teams.length - 1].name)} is holding everyone up at{" "}
+        {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
       </PageHeader>
 
-      {mine && <MyTeamCard team={mine} />}
+      {mine && (
+        <MyTeamCard
+          team={mine}
+          teams={teams}
+          playoffTeams={playoffTeams}
+          picksHeld={picks.cells?.filter((c) => c.owner === mine.rosterId).length}
+          picksStart={picks.seasons && picks.rounds ? picks.seasons.length * picks.rounds : undefined}
+        />
+      )}
 
       <Card className="overflow-hidden">
         <div className="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule px-4 py-2.5 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6">
@@ -81,7 +89,46 @@ export default function Standings() {
   );
 }
 
-function MyTeamCard({ team }: { team: Team }) {
+// Games behind another team: half the difference in wins plus half the difference in losses.
+const gamesBack = (t: Team, leader: Team) => (leader.wins - t.wins + (t.losses - leader.losses)) / 2;
+
+/** One honest, slightly rude sentence about where this team stands. Every claim comes straight from the data. */
+function standingJab(team: Team, teams: Team[], playoffTeams: number, picksHeld?: number, picksStart?: number) {
+  const pfRank = [...teams].sort((a, b) => b.pf - a.pf).findIndex((t) => t.rosterId === team.rosterId) + 1;
+  let line: string;
+  if (team.rank === 1) line = "Top of the table. Everyone else is playing for second.";
+  else if (pfRank === 1) line = `Most points in the league and still ${ordinal(team.rank)}. The schedule gods hate you.`;
+  else if (playoffTeams && team.rank <= playoffTeams) line = "Inside the playoff line. Don’t get comfortable.";
+  else if (pfRank === teams.length) line = "Fewest points in the league. At least the rookie draft is fun.";
+  else line = "On the outside looking in. There’s always the rookie draft.";
+
+  if (picksHeld == null || picksStart == null || picksHeld === picksStart) return line;
+  const diff = Math.abs(picksHeld - picksStart);
+  return picksHeld < picksStart
+    ? `${line} Also down ${diff} ${diff === 1 ? "pick" : "picks"} from where you started, so it had better be worth it.`
+    : `${line} And sitting on ${diff} extra ${diff === 1 ? "pick" : "picks"}, just in case.`;
+}
+
+function MyTeamCard({
+  team,
+  teams,
+  playoffTeams,
+  picksHeld,
+  picksStart,
+}: {
+  team: Team;
+  teams: Team[];
+  playoffTeams: number;
+  picksHeld?: number;
+  picksStart?: number;
+}) {
+  const gb = gamesBack(team, teams[0]);
+  const pfRank = [...teams].sort((a, b) => b.pf - a.pf).findIndex((t) => t.rosterId === team.rosterId) + 1;
+  const stats: [string, string, string?][] = [
+    ["Games back", team.rank === 1 ? "—" : String(gb), team.rank === 1 ? "you’re the leader" : `behind ${teams[0].name}`],
+    ["Scoring", ordinal(pfRank), `${fmt(team.pf)} pts`],
+    ["Picks held", picksHeld == null ? "…" : String(picksHeld), picksStart ? `started with ${picksStart}` : undefined],
+  ];
   return (
     <Link
       href={`/team/${team.rosterId}`}
@@ -91,20 +138,22 @@ function MyTeamCard({ team }: { team: Team }) {
       <div className="relative flex items-center gap-4">
         <Avatar src={team.avatar} name={team.name} size={56} className="ring-2 ring-paper/40" />
         <div className="min-w-0 flex-1">
-          <div className="smallcaps text-paper/60">Your team</div>
-          <div className="truncate font-display text-2xl font-bold italic">{team.name}</div>
+          <div className="font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{team.name}</div>
+          <div className="text-sm text-paper/80">
+            Your team · {ordinal(team.rank)} at {record(team)}
+          </div>
         </div>
-        <span className="text-xl text-paper/60 transition group-hover:translate-x-1 group-hover:text-paper">→</span>
+        <span className="text-xl text-paper/70 transition group-hover:translate-x-1 group-hover:text-paper" aria-hidden>→</span>
       </div>
-      <dl className="relative mt-5 grid grid-cols-3 gap-3 border-t border-paper/20 pt-4">
-        {[
-          ["Rank", ordinal(team.rank)],
-          ["Record", record(team)],
-          ["Points for", fmt(team.pf)],
-        ].map(([k, v]) => (
-          <div key={k}>
-            <dt className="smallcaps text-[10px] text-paper/60">{k}</dt>
+      <p className="relative mt-4 font-display text-lg italic leading-snug text-paper/95">
+        {standingJab(team, teams, playoffTeams, picksHeld, picksStart)}
+      </p>
+      <dl className="relative mt-4 grid grid-cols-3 gap-3 border-t border-paper/20 pt-4">
+        {stats.map(([k, v, sub]) => (
+          <div key={k} className="min-w-0">
+            <dt className="smallcaps text-paper/75">{k}</dt>
             <dd className="font-display text-2xl font-semibold">{v}</dd>
+            {sub && <dd className="truncate text-xs text-paper/75">{sub}</dd>}
           </div>
         ))}
       </dl>

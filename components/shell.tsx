@@ -45,9 +45,9 @@ export function Shell({ children }: { children: ReactNode }) {
           <button
             onClick={signOut}
             className="group flex min-w-0 items-center gap-2 rounded-full border border-rule bg-card py-1 pl-1 pr-3 text-xs transition hover:border-ink"
-            title="Switch team"
+            aria-label={`Signed in as ${myTeam?.name ?? (me ? "my team" : "guest")}. Switch team`}
           >
-            {myTeam ? <Avatar src={myTeam.avatar} name={myTeam.name} size={22} /> : <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-rule text-[10px]">👤</span>}
+            {myTeam ? <Avatar src={myTeam.avatar} name={myTeam.name} size={22} /> : <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-rule text-muted" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>}
             <span className="max-w-[9rem] truncate font-semibold">{myTeam?.name ?? (me ? "My team" : "Guest")}</span>
             <span className="text-muted group-hover:text-brick">· switch</span>
           </button>

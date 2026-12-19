@@ -83,11 +83,10 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
   );
 }
 
-export function PageHeader({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mb-6 animate-rise">
-      <div className="smallcaps text-brick">{kicker}</div>
-      <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
+      <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
       {children && <div className="mt-2 max-w-prose text-muted">{children}</div>}
     </header>
   );
@@ -107,11 +106,19 @@ export function Loading({ rows = 6 }: { rows?: number }) {
 export function ErrorCard({ error }: { error: unknown }) {
   return (
     <Card className="p-6 text-center">
-      <div className="font-display text-2xl italic">Couldn’t reach Sleeper</div>
-      <p className="mt-2 text-sm text-muted">{error instanceof Error ? error.message : "Something went wrong."}</p>
-      <button onClick={() => location.reload()} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-paper">
+      <div className="font-display text-2xl italic">Sleeper isn’t picking up</div>
+      <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
+        We couldn’t load the league from Sleeper. It’s usually back within a minute, unlike your waiver claims.
+      </p>
+      <button onClick={() => location.reload()} className="mt-4 min-h-11 rounded-full bg-ink px-6 text-sm font-semibold text-paper">
         Try again
       </button>
+      {error instanceof Error && (
+        <details className="mt-4 text-xs text-muted">
+          <summary className="cursor-pointer">Technical details</summary>
+          <p className="mt-1 font-mono">{error.message}</p>
+        </details>
+      )}
     </Card>
   );
 }

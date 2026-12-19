@@ -78,6 +78,11 @@ export function usePickTable() {
 /** Lowercase letters and digits only, so “Why not me” matches why not me. */
 export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** A team name for use mid-sentence: drops trailing punctuation so "Cost me everything." doesn't end the sentence early. */
+export const inSentence = (name: string) => name.replace(/[.!?]+$/, "");
+
+export const fmtPts = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
 export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
   `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;
 

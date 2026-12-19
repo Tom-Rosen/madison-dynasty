@@ -32,7 +32,7 @@ export function IdentityGate({ children }: { children: ReactNode }) {
 }
 
 function Login({ onChoose }: { onChoose: (v: string) => void }) {
-  const { teams, league } = useTeams();
+  const { teams, error: loadError } = useTeams();
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const q = normalize(text);
@@ -54,9 +54,10 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
     if (exact) return pick(exact);
     if (matches.length === 1) return pick(matches[0]);
     setError(
-      !teams ? "Still loading the league. Try again in a second." :
-      matches.length ? "A few teams match. Tap yours below." :
-      "No team by that name. Try your Sleeper username, or type guest."
+      loadError ? "Sleeper isn’t answering, so we can’t check team names right now. Try again in a minute, or continue as guest." :
+      !teams ? "Still pulling the league from Sleeper. Give it a second and try again." :
+      matches.length ? "That matches more than one team. Tap yours below." :
+      `Nobody in this league goes by “${text.trim()}”. Try your team name or Sleeper username, or type guest.`
     );
   };
 
@@ -67,17 +68,14 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
       <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold-soft blur-3xl" />
 
       <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
-        <div className="smallcaps animate-rise text-brick">
-          {league ? `${league.season} season · ` : ""}Superflex dynasty
-        </div>
-        <h1 className="mt-3 animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:60ms] sm:text-7xl">
+        <h1 className="animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:60ms] sm:text-7xl">
           Madison
           <br />
           Dynasty
         </h1>
         <div className="mt-5 h-[5px] w-full animate-rise border-y border-ink [animation-delay:120ms]" />
         <p className="mt-5 animate-rise text-lg text-muted [animation-delay:160ms]">
-          Ten teams, one trophy. Tell us which team is yours.
+          Ten managers. One trophy. Nine excuses. Which team is yours?
         </p>
 
         <form onSubmit={submit} className="mt-8 animate-rise [animation-delay:220ms]">
@@ -135,7 +133,7 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
           onClick={() => onChoose("guest")}
           className="mt-8 self-start text-sm font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink"
         >
-          Just looking? Continue as guest
+          Just here to judge? Continue as guest
         </button>
       </div>
     </main>
