@@ -159,12 +159,11 @@ function TradeMarket({ txs, grades, byRoster, me }: { txs: Transaction[]; grades
   for (const t of txs) {
     const g = grades.trades.get(t.transaction_id);
     if (!g) continue;
-    const avg = g.sides.reduce((s, x) => s + x.pts, 0) / g.sides.length;
     for (const s of g.sides) {
       const row = net.get(s.rid);
       if (!row) continue;
       row.n++;
-      if (g.key !== "early") row.pts += s.pts - avg;
+      if (g.key !== "early") row.pts += s.value - s.cost;
       if (s.tier && s.tier.grade.startsWith("A")) row.heists++;
     }
   }
@@ -178,9 +177,13 @@ function TradeMarket({ txs, grades, byRoster, me }: { txs: Transaction[]; grades
     }));
   if (!rows.length) return null;
   return (
-    <Leaderboard title="Trade market" aside="net points from trades" rows={rows} byRoster={byRoster} me={me}>
-      Graded on fantasy points scored since each deal, counted only while the player is on the team that got him. Picks already used count the
-      player taken; future picks count what this year’s rookies from that round have scored. Grades move every week.
+    <Leaderboard title="Trade market" aside="dynasty value gained from trades" rows={rows} byRoster={byRoster} me={me}>
+      Graded on dynasty value. Now: lineup points each player added since the deal, meaning how much his team’s best lineup would have dropped
+      without him that week (only while he’s on the team that got him). Ahead: what he should add over the next three seasons, from his points
+      per game, age and NFL situation (team, injury, depth chart). Each team is judged on what it got versus what it gave, through its own eyes:
+      contenders count this season more and later seasons less, weaker teams the reverse, so both sides can win. Picks already used count the player taken; future picks count what this year’s rookies from that round are worth, with rookies valued at least as solid starters for a
+      1st (less for later rounds) until their own numbers say more. Grades move
+      every week.
     </Leaderboard>
   );
 }
@@ -218,7 +221,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
   grade?: TradeGrade;
   name: (rid: number) => string;
 }) {
-  const lineEmoji = grade && (grade.key === "early" ? "⏳" : grade.winner?.tier?.emoji ?? "🤝");
+  const lineEmoji = grade && (grade.key === "early" ? "⏳" : grade.key === "winwin" ? "🎉" : grade.winner?.tier?.emoji ?? "🤝");
   return (
     <div className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
       <Card className="overflow-hidden">
@@ -248,7 +251,11 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
                   <p className={`mt-2 text-sm font-semibold ${side.tier ? TONE_TEXT[side.tier.tone] : "text-muted"}`}>
                     <Emoji>{side.tier?.emoji ?? "⏳"}</Emoji>
                     {side.tier?.label ?? "Too early to tell"}
-                    <span className="font-normal text-muted"> · {fmtPts(side.pts)} pts since</span>
+                    <span className="font-normal text-muted">
+                      {" "}
+                      · +{fmtPts(side.pts)} to the lineup{side.future >= 1 && ` + ${fmtPts(side.future)} ahead`}
+                      {side.z >= 0.5 ? " · contender: this season counts more" : side.z <= -0.5 ? " · building: later seasons count more" : ""}
+                    </span>
                   </p>
                 )}
                 <ul className="mt-3 space-y-2">
@@ -273,16 +280,26 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
 }
 
 function AssetRow({ a, rid, players, byRoster, graded }: { a: Asset; rid: number; players?: Players; byRoster: Map<number, Team>; graded: boolean }) {
-  const pts = graded && <span className="ml-auto shrink-0 text-sm font-semibold tabular-nums">{a.kind === "pick" && a.estimate ? `≈${fmtPts(a.pts)}` : fmtPts(a.pts)}</span>;
-  if (a.kind === "player")
+  const value = a.pts + a.future;
+  const pts = graded && (
+    <span className="ml-auto shrink-0 text-right text-sm font-semibold tabular-nums" title={`${fmtPts(a.pts)} lineup points added since, ${fmtPts(a.future)} projected ahead`}>
+      {a.kind === "pick" && a.estimate ? `≈${fmtPts(value)}` : fmtPts(value)}
+    </span>
+  );
+  if (a.kind === "player") {
+    const p = players?.[a.id];
+    const notes = [p?.t ?? "No team", p?.a && `age ${p.a}`, p?.i].filter(Boolean).join(" · ");
     return (
       <li className="flex items-center gap-2.5">
-        <PosChip pos={players?.[a.id]?.p ?? "?"} />
-        <span className="min-w-0 truncate font-medium">{players?.[a.id]?.n ?? "Unknown player"}</span>
-        <span className="shrink-0 text-xs text-muted">{players?.[a.id]?.t ?? ""}</span>
+        <PosChip pos={p?.p ?? "?"} />
+        <span className="min-w-0">
+          <span className="block truncate font-medium">{p?.n ?? "Unknown player"}</span>
+          <span className="block truncate text-xs text-muted">{notes}</span>
+        </span>
         {pts}
       </li>
     );
+  }
   if (a.kind === "faab")
     return (
       <li className="flex items-center gap-2.5">

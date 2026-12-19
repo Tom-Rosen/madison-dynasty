@@ -3,16 +3,37 @@ import { useState } from "react";
 import { Card, ErrorCard, Loading, ManagerTag, PosChip, SectionTitle, SortButton, useSort } from "@/components/ui";
 import { POSITIONS as POS_ORDER, pickLabel } from "@/lib/format";
 import { fmtPts, fmtSigned, inSentence, useHistory, useTeams } from "@/lib/league";
+import { form, outlook } from "@/lib/moves";
 import { useDraft, type Players } from "@/lib/sleeper";
 import { gradeDraft, playerPoints, type SeasonInput } from "@/lib/stats";
 
 const LIST_PREVIEW = 30;
 
-const VERDICT: Record<string, string> = {
-  A: "Nailed it. Frame this one.",
-  B: "Solid. Unspectacular, like a Thursday night game.",
-  C: "Some hits, some misses, a lot of hoping.",
-  D: "The scouting department has been let go.",
+const VERDICT: Record<string, string[]> = {
+  A: [
+    "Nailed it. Frame this one.",
+    "The scouting department gets a raise and a corner office.",
+    "Somebody watched the tape. All of it.",
+  ],
+  B: [
+    "Solid. Unspectacular, like a Thursday night game.",
+    "A couple of keepers and nothing embarrassing. Respectable work.",
+    "Did the homework, skipped the extra credit.",
+  ],
+  C: [
+    "Some hits, some misses, a lot of hoping.",
+    "Thrown at the wall. Some of it is still stuck.",
+    "Mock drafts were consulted. Maybe the wrong ones.",
+  ],
+  D: [
+    "The scouting department has been let go.",
+    "Drafted on vibes. The vibes were off.",
+    "Let’s just say the taxi squad has room.",
+  ],
+};
+const verdict = (grade: string, rid: number, season: string) => {
+  const list = VERDICT[grade[0]];
+  return list[(rid + Number(season)) % list.length];
 };
 
 /** A finished draft, graded: steals, busts, a report card per team and the full pick list. */
@@ -33,9 +54,12 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
   const years = since.map((s) => s.season).sort();
   const yearText = years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : years[0];
   const posOf = (id: string, meta: string) => meta || players[id]?.p || "?";
+  const [latest, prior] = [...since].sort((a, b) => Number(b.season) - Number(a.season));
+  const rate = form(latest.weeks, prior?.weeks);
   const { rows, teams } = gradeDraft(
     picks.map((p) => ({ pick_no: p.pick_no, round: p.round, roster_id: p.roster_id, player_id: p.player_id, pos: posOf(p.player_id, p.metadata.position) })),
-    playerPoints(since)
+    playerPoints(since),
+    new Map(picks.map((p) => [p.player_id, outlook(p.player_id, players, rate)]))
   );
   const meta = new Map(picks.map((p) => [p.pick_no, p]));
   const nameOf = (pickNo: number, id: string) => {
@@ -93,7 +117,9 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
     <div className="space-y-10">
       <p className="max-w-prose text-sm text-muted">
         {draft.settings.rounds}-round {draft.type} draft, {picks.length} picks. Every pick is measured against its slot: the fifth WR taken is
-        compared with the fifth-best WR this draft produced. Points are regular-season, {yearText}, wherever the player ended up.
+        compared with the fifth-most-valuable WR this draft produced. Value is regular-season points ({yearText}, wherever the player ended
+        up) plus his dynasty outlook: points per game over a waiver-level player, stretched over the next three seasons by age, team, injury and
+        depth chart.
       </p>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
@@ -122,7 +148,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <ManagerTag m={manager(t.rid)} size={28} className="font-display text-lg italic" />
-                    <p className="mt-1 text-sm text-muted">{VERDICT[t.grade[0]]}</p>
+                    <p className="mt-1 text-sm text-muted">{verdict(t.grade, t.rid, season.season)}</p>
                   </div>
                   <div
                     className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl font-display text-2xl font-black ${
@@ -225,7 +251,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                 </th>
                 <th scope="col" aria-sort={sorter.ariaSort("pos")} className="hidden w-px whitespace-nowrap py-2 pr-3 font-normal sm:table-cell">
                   <SortButton s={sorter} col="pos">
-                    <abbr title="Position rank when drafted, then where he finished" className="no-underline">Taken → finished</abbr>
+                    <abbr title="Position rank when drafted, then where he ranks by value" className="no-underline">Taken → finished</abbr>
                   </SortButton>
                 </th>
                 <th scope="col" aria-sort={sorter.ariaSort("pts")} className="hidden w-px whitespace-nowrap py-2 pr-3 text-right font-normal sm:table-cell">
@@ -233,7 +259,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                 </th>
                 <th scope="col" aria-sort={sorter.ariaSort("poe")} className="w-px whitespace-nowrap py-2 pr-4 text-right font-normal">
                   <SortButton s={sorter} col="poe">
-                    <abbr title="Points over what this slot at this position returned" className="no-underline">Vs. slot</abbr>
+                    <abbr title="Value (points plus dynasty outlook) over what this slot at this position returned" className="no-underline">Vs. slot</abbr>
                   </SortButton>
                 </th>
               </tr>

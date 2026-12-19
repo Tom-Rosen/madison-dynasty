@@ -334,17 +334,20 @@ export const letterGrade = (z: number) => GRADES.find(([min]) => z >= min)![1];
 export type DraftedPick = { pick_no: number; round: number; roster_id: number; player_id: string; pos: string };
 
 /**
- * Grades a draft by slot within position: the Nth player taken at a position is expected to score what the
- * Nth-best finisher at that position in this draft scored. Points over expected (poe) is the gap.
+ * Grades a draft by slot within position: the Nth player taken at a position is expected to be worth what the
+ * Nth-most-valuable player at that position in this draft is. Value is points scored plus `future` (dynasty
+ * outlook, when given); value over expected (poe) is the gap.
  */
-export function gradeDraft(picks: DraftedPick[], points: Map<string, number>) {
+export function gradeDraft(picks: DraftedPick[], points: Map<string, number>, future = new Map<string, number>()) {
   const byPos = new Map<string, DraftedPick[]>();
   for (const p of [...picks].sort((a, b) => a.pick_no - b.pick_no)) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  const worth = (id: string) => (points.get(id) ?? 0) + (future.get(id) ?? 0);
   const rows = [...byPos].flatMap(([, list]) => {
-    const finish = list.map((p) => points.get(p.player_id) ?? 0).sort((a, b) => b - a);
+    const finish = list.map((p) => worth(p.player_id)).sort((a, b) => b - a);
     return list.map((p, i) => {
+      const value = worth(p.player_id);
       const pts = points.get(p.player_id) ?? 0;
-      return { ...p, pts, posDrafted: i + 1, posFinish: 1 + finish.filter((x) => x > pts).length, expected: finish[i], poe: pts - finish[i] };
+      return { ...p, pts, value, posDrafted: i + 1, posFinish: 1 + finish.filter((x) => x > value).length, expected: finish[i], poe: value - finish[i] };
     });
   });
   rows.sort((a, b) => a.pick_no - b.pick_no);

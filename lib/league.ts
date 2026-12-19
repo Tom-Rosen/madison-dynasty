@@ -2,9 +2,9 @@
 import { useMemo } from "react";
 import { buildPickTable, futureSeasons } from "./picks";
 import { useIdentity } from "@/components/identity";
-import type { SeasonInput } from "./stats";
+import { powerRatings, type SeasonInput } from "./stats";
 import { LEAGUE_ID } from "./config";
-import { gradePickup, gradeTrade, ledger, pickValues, type TradeGrade } from "./moves";
+import { form, gradePickup, gradeTrade, ledger, pickValues, type TradeGrade } from "./moves";
 import { avatarUrl, useDraft, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster, type Transaction } from "./sleeper";
 
 export type Team = {
@@ -129,26 +129,34 @@ export type Pickup = ReturnType<typeof gradePickup>;
 
 /** Grades for every move this season, once the season's matchups (and its rookie draft, for pick values) are in. */
 export function useGrades(txs?: Transaction[]) {
-  const { seasons } = useHistory();
+  const { seasons, players } = useHistory();
   const { byRoster } = useTeams();
   const draftQ = useDraft(LEAGUE_ID);
   const draftReady = draftQ.data !== undefined || !!draftQ.error;
   return useMemo(() => {
     const season = seasons?.find((s) => s.leagueId === LEAGUE_ID);
-    if (!txs || !season || !draftReady || !byRoster.size) return undefined;
-    const led = ledger(season.weeks);
+    if (!txs || !season || !players || !draftReady || !byRoster.size) return undefined;
+    const led = ledger(season.weeks, { slots: season.slots, players });
+    const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
+    const previous = seasons!.find((s) => Number(s.season) === Number(season.season) - 1);
+    // Team strength this season so far (z-score of power rating); before week 2 there's nothing to go on, so everyone is 0
+    const { rows, weeks } = powerRatings(season);
+    const mu = rows.reduce((s, r) => s + r.rating, 0) / (rows.length || 1);
+    const sd = Math.sqrt(rows.reduce((s, r) => s + (r.rating - mu) ** 2, 0) / Math.max(1, rows.length - 1)) || 1;
+    const contend = new Map(weeks >= 2 ? rows.map((r) => [r.rid, (r.rating - mu) / sd]) : []);
     const d = draftQ.data;
+    const rookies = new Map(d?.draft.status === "complete" ? d.picks.map((p) => [p.player_id, p.round]) : []);
+    const dyn = { players, form: form(season.weeks, previous?.weeks), rosters, contend, rookies };
     const draft =
       d?.draft.status === "complete"
-        ? { season: d.draft.season, picks: d.picks, slotToRoster: d.draft.slot_to_roster_id, values: pickValues(d.picks, led, byRoster.size) }
+        ? { season: d.draft.season, picks: d.picks, slotToRoster: d.draft.slot_to_roster_id, values: pickValues(d.picks, led, byRoster.size, dyn) }
         : undefined;
-    const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
     const trades = new Map<string, TradeGrade>();
     const pickups = new Map<string, Pickup>();
     for (const t of txs)
-      if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft));
+      if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft, dyn));
       else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
     return { trades, pickups };
-  }, [txs, seasons, draftQ.data, draftReady, byRoster]);
+  }, [txs, seasons, players, draftQ.data, draftReady, byRoster]);
 }
 export type Grades = NonNullable<ReturnType<typeof useGrades>>;

@@ -127,7 +127,7 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
         key: "heist",
         tag: "Heist of the season",
         title: `${N(w!.rid)} ${w!.tier!.grade === "A+" ? "robbed" : "outfoxed"} ${N(l!.rid)}`,
-        body: `The week ${heist.t.leg} deal has given ${N(w!.rid)} ${fmtPts(w!.pts)} points and ${N(l!.rid)} ${fmtPts(l!.pts)}.`,
+        body: `Counting points since and what’s still to come, the week ${heist.t.leg} deal is worth ${fmtPts(w!.value)} to ${N(w!.rid)} and ${fmtPts(l!.value)} to ${N(l!.rid)}.`,
         href: "/transactions/",
       });
     }

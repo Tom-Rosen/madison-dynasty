@@ -20,8 +20,10 @@ async function fromSleeper() {
     const pos = [p.position, ...(p.fantasy_positions ?? [])].find((x) => POSITIONS.has(x));
     if (!pos) continue;
     const name = pos === "DEF" ? `${p.first_name} ${p.last_name}` : p.full_name ?? `${p.first_name} ${p.last_name}`;
-    // Short keys keep the file small: n=name, p=position, t=NFL team, a=age
+    // Short keys keep the file small: n=name, p=position, t=NFL team, a=age, i=injury status, d=depth chart spot (last two only when set)
     out[id] = { n: name, p: pos, t: p.team ?? null, a: p.age ?? null };
+    if (p.injury_status) out[id].i = p.injury_status;
+    if (p.depth_chart_order) out[id].d = p.depth_chart_order;
   }
   return check(out, "Sleeper");
 }

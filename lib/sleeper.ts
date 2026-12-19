@@ -70,8 +70,8 @@ export type Matchup = {
 
 export type NflState = { week: number; season: string; season_type: string };
 
-/** Trimmed player map built by scripts/fetch-players.mjs: n=name, p=position, t=NFL team, a=age */
-export type Players = Record<string, { n: string; p: string; t: string | null; a: number | null }>;
+/** Trimmed player map built by scripts/fetch-players.mjs: n=name, p=position, t=NFL team, a=age, i=injury status, d=depth chart spot */
+export type Players = Record<string, { n: string; p: string; t: string | null; a: number | null; i?: string; d?: number }>;
 
 async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
