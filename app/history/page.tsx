@@ -1,9 +1,8 @@
 "use client";
 import type { ReactNode } from "react";
-import { RivalryGrid } from "@/components/rivalry-grid";
 import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle } from "@/components/ui";
 import { fmtMargin, fmtPts, inSentence, useHistory, type Manager } from "@/lib/league";
-import { finalPlaces, margin, recordBook, seasonGames, series, type Game, type Side } from "@/lib/stats";
+import { finalPlaces, margin, recordBook, type Game, type Side } from "@/lib/stats";
 
 export default function HallOfFamePage() {
   const { seasons, players, who, error, isLoading } = useHistory();
@@ -101,8 +100,6 @@ export default function HallOfFamePage() {
             ))}
           </div>
         </section>
-
-        <HeadToHead />
       </div>
     </>
   );
@@ -174,29 +171,5 @@ function GameRecord({ label, rows, who }: { label: string; rows: Game[]; who: (o
         return { value: fmtMargin(margin(g)), m: who(w.owner), note: `over ${inSentence(who(l.owner).name)}, ${fmtPts(w.pts)}–${fmtPts(l.pts)} · ${when(g)}` };
       })}
     />
-  );
-}
-
-function HeadToHead() {
-  const { seasons, who, myOwner } = useHistory();
-  if (!seasons) return null;
-  const games = seasons.flatMap(seasonGames);
-  const lopsided = [...series(games)].sort((x, y) => Math.abs(y.aw - y.bw) - Math.abs(x.aw - x.bw) || y.games.length - x.games.length)[0];
-  const [boss, victim] = lopsided && lopsided.aw >= lopsided.bw ? [lopsided.a, lopsided.b] : [lopsided?.b, lopsided?.a];
-
-  return (
-    <section>
-      <SectionTitle aside="every meeting on Sleeper, playoffs included">Head to head</SectionTitle>
-      <p className="mb-4 max-w-prose text-sm text-muted">
-        Read across: each cell is that row’s record against the column. Hover or tap a cell for the whole series.
-        {lopsided && boss && victim && (
-          <>
-            {" "}Most one-sided so far: <strong className="text-ink">{inSentence(who(boss).name)}</strong> is {Math.max(lopsided.aw, lopsided.bw)}–{Math.min(lopsided.aw, lopsided.bw)} against{" "}
-            <strong className="text-ink">{inSentence(who(victim).name)}</strong>.
-          </>
-        )}
-      </p>
-      <RivalryGrid games={games} who={who} me={myOwner} />
-    </section>
   );
 }

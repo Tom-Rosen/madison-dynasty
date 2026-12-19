@@ -45,7 +45,7 @@ export function AllTimeStandings() {
   const medal = (n: number, cls: string) => (n ? <span className={`font-display text-lg font-semibold ${cls}`}>{n}</span> : <span className="text-muted">–</span>);
 
   return (
-    <section className="mt-12">
+    <section>
       <SectionTitle aside={span}>All-time standings</SectionTitle>
       <p className="mb-4 max-w-prose text-sm text-muted">
         Sorted like a medal table: titles first, then runner-up and third-place finishes, then regular-season win %. Form is each season’s final place; a hollow dot is a season still being played.

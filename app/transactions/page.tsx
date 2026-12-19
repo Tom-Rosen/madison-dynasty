@@ -1,42 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, SectionTitle, Segmented } from "@/components/ui";
-import { LEAGUE_ID } from "@/lib/config";
-import { fmtPts, fmtSigned, inSentence, useHistory, useTeams, type Team } from "@/lib/league";
-import { gradePickup, gradeTrade, ledger, pickValues, tradeLine, type Asset, type Tier, type TradeGrade } from "@/lib/moves";
-import { useDraft, usePlayers, useTransactions, type Players, type Transaction } from "@/lib/sleeper";
+import { fmtPts, fmtSigned, inSentence, useGrades, useTeams, type Grades, type Pickup, type Team } from "@/lib/league";
+import { tradeLine, type Asset, type Tier, type TradeGrade } from "@/lib/moves";
+import { usePlayers, useTransactions, type Players, type Transaction } from "@/lib/sleeper";
 
 const date = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-
-type Pickup = ReturnType<typeof gradePickup>;
-
-/** Grades for every move this season, once the season's matchups (and its rookie draft, for pick values) are in. */
-function useGrades(txs?: Transaction[]) {
-  const { seasons } = useHistory();
-  const { byRoster } = useTeams();
-  const draftQ = useDraft(LEAGUE_ID);
-  const draftReady = draftQ.data !== undefined || !!draftQ.error;
-  return useMemo(() => {
-    const season = seasons?.find((s) => s.leagueId === LEAGUE_ID);
-    if (!txs || !season || !draftReady || !byRoster.size) return undefined;
-    const led = ledger(season.weeks);
-    const d = draftQ.data;
-    const draft =
-      d?.draft.status === "complete"
-        ? { season: d.draft.season, picks: d.picks, slotToRoster: d.draft.slot_to_roster_id, values: pickValues(d.picks, led, byRoster.size) }
-        : undefined;
-    const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
-    const trades = new Map<string, TradeGrade>();
-    const pickups = new Map<string, Pickup>();
-    for (const t of txs)
-      if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft));
-      else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
-    return { trades, pickups, draftPlayers: new Map(d?.picks.map((p) => [p.player_id, p.metadata]) ?? []) };
-  }, [txs, seasons, draftQ.data, draftReady, byRoster]);
-}
-type Grades = NonNullable<ReturnType<typeof useGrades>>;
 
 export default function Transactions() {
   const { me } = useIdentity();

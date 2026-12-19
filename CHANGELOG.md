@@ -4,6 +4,16 @@ What changed on the Madison Dynasty site, newest first.
 
 ## 2026-12-18
 
+### News and Overview
+- **The Standings page has two tabs.** **News** opens first: the playoff bracket (or your team card in the regular season), the stories below, and this season's table. **Overview** has the all-time standings and the head-to-head grid, which moved there from the Hall of Fame.
+- **Around the league:** stories written from the league's own data:
+  - 📰 last week's recap (high score, blowout, closest call, low score)
+  - 🏛️ record watch when a score lands in the league's all-time top or bottom five
+  - 🔥 the longest win and losing streaks
+  - 🍀 a luck report: who's winning more or less than their scores deserve
+  - 🚨 the heist of the season and the latest trade, with its grade line
+  - 💎 the pickup of the year (kickers and defenses left out)
+
 ### Graded moves
 - **Every trade gets a grade for both sides.** Trades are judged on the fantasy points each team has gotten since the deal, counted only while the player is on the team that received him. Tiers run from 🚨 Highway robbery and 🥷 Steal through 🤝 Fair deal down to 🫠 Got took and 🐑 Fleeced. Deals with almost no points yet are ⏳ too early to tell.
 - **A one-liner for every trade**, matched to how lopsided it was.

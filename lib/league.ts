@@ -3,7 +3,9 @@ import { useMemo } from "react";
 import { buildPickTable, futureSeasons } from "./picks";
 import { useIdentity } from "@/components/identity";
 import type { SeasonInput } from "./stats";
-import { avatarUrl, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster } from "./sleeper";
+import { LEAGUE_ID } from "./config";
+import { gradePickup, gradeTrade, ledger, pickValues, type TradeGrade } from "./moves";
+import { avatarUrl, useDraft, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster, type Transaction } from "./sleeper";
 
 export type Team = {
   rosterId: number;
@@ -116,18 +118,37 @@ export function useHistory() {
 /** Lowercase letters and digits only, so “Why not me” matches why not me. */
 export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** A team name for use mid-sentence: drops trailing punctuation so "Cost me everything." doesn't end the sentence early. */
-export const inSentence = (name: string) => name.replace(/[.!?]+$/, "");
-
-export const fmtPts = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-
-/** Margins under a point get hundredths, so a 0.04-point game doesn't read as a tie. */
-export const fmtMargin = (n: number) => (n < 1 ? n.toFixed(2) : fmtPts(n));
-
-/** "+12.4" or "−3.0" (true minus sign); pass fmtMargin for hundredths on small gaps. */
-export const fmtSigned = (n: number, fmt: (n: number) => string = fmtPts) => `${n >= 0 ? "+" : "−"}${fmt(Math.abs(n))}`;
+export { fmtMargin, fmtPts, fmtSigned, inSentence } from "./format";
 
 export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
   `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;
 
 export { ordinal } from "./format";
+
+export type Pickup = ReturnType<typeof gradePickup>;
+
+/** Grades for every move this season, once the season's matchups (and its rookie draft, for pick values) are in. */
+export function useGrades(txs?: Transaction[]) {
+  const { seasons } = useHistory();
+  const { byRoster } = useTeams();
+  const draftQ = useDraft(LEAGUE_ID);
+  const draftReady = draftQ.data !== undefined || !!draftQ.error;
+  return useMemo(() => {
+    const season = seasons?.find((s) => s.leagueId === LEAGUE_ID);
+    if (!txs || !season || !draftReady || !byRoster.size) return undefined;
+    const led = ledger(season.weeks);
+    const d = draftQ.data;
+    const draft =
+      d?.draft.status === "complete"
+        ? { season: d.draft.season, picks: d.picks, slotToRoster: d.draft.slot_to_roster_id, values: pickValues(d.picks, led, byRoster.size) }
+        : undefined;
+    const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
+    const trades = new Map<string, TradeGrade>();
+    const pickups = new Map<string, Pickup>();
+    for (const t of txs)
+      if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft));
+      else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
+    return { trades, pickups, draftPlayers: new Map(d?.picks.map((p) => [p.player_id, p.metadata]) ?? []) };
+  }, [txs, seasons, draftQ.data, draftReady, byRoster]);
+}
+export type Grades = NonNullable<ReturnType<typeof useGrades>>;
