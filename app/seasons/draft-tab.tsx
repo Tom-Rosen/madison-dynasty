@@ -4,6 +4,7 @@ import { Card, ErrorCard, Loading, ManagerTag, PosChip } from "@/components/ui";
 import { inSentence, useHistory, useTeams } from "@/lib/league";
 import { useDraft, type DraftPick, type Players } from "@/lib/sleeper";
 import type { SeasonInput } from "@/lib/stats";
+import { pickLabel } from "@/lib/format";
 
 const PREVIEW = 8; // picks shown per team before "show all" on long startup drafts
 
@@ -23,7 +24,7 @@ export function DraftBoard({ season, players }: { season: SeasonInput; players: 
   const byTeam = new Map<number, DraftPick[]>();
   for (const p of [...picks].sort((a, b) => a.pick_no - b.pick_no)) byTeam.set(p.roster_id, [...(byTeam.get(p.roster_id) ?? []), p]);
   const teams = [...byTeam].sort((a, b) => a[1][0].pick_no - b[1][0].pick_no);
-  const label = (p: DraftPick) => `${p.round}.${String(((p.pick_no - 1) % perRound) + 1).padStart(2, "0")}`;
+  const label = (p: DraftPick) => pickLabel(p.round, p.pick_no, perRound);
   const via = (p: DraftPick) => {
     const original = draft.slot_to_roster_id?.[String(p.draft_slot)];
     return original && original !== p.roster_id ? who(season.owner.get(original) ?? "").name : undefined;
@@ -51,7 +52,7 @@ export function DraftBoard({ season, players }: { season: SeasonInput; players: 
         {draft.settings.rounds}-round {draft.type} draft, {picks.length} picks. Teams are in the order they first picked
         {draft.slot_to_roster_id ? "; “via” marks a pick that started out as someone else’s." : "."}
       </p>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
         {teams.map(([rid, list]) => {
           const owner = season.owner.get(rid) ?? "";
           const shown = list.slice(0, PREVIEW);

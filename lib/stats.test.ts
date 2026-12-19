@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Matchup, Players } from "./sleeper";
-import { allPlay, managerCareer, optimalPoints, powerRatings, recordBook, series, seriesFrom, weekGames, weekReport, type SeasonInput } from "./stats.ts";
+import { allPlay, gradeDraft, managerCareer, optimalPoints, powerRatings, recordBook, series, seriesFrom, weekGames, weekReport, type SeasonInput } from "./stats.ts";
 
 const players: Players = {
   q1: { n: "QB One", p: "QB", t: null, a: 25 },
@@ -97,4 +97,21 @@ test("a series reads the same from either side, with the longest run and biggest
   const theirs = seriesFrom(pair, "u2");
   assert.deepEqual([theirs.w, theirs.l, theirs.bigWin?.diff], [1, 3, 40]);
   assert.equal(theirs.avg, -mine.avg);
+});
+
+test("draft grades compare each pick with the same slot at its position", () => {
+  const picks = [
+    { pick_no: 1, round: 1, roster_id: 1, player_id: "qbA", pos: "QB" },
+    { pick_no: 2, round: 1, roster_id: 2, player_id: "qbB", pos: "QB" },
+    { pick_no: 3, round: 2, roster_id: 2, player_id: "wrA", pos: "WR" },
+  ];
+  const { rows, teams } = gradeDraft(picks, new Map([["qbA", 100], ["qbB", 300], ["wrA", 50]]));
+  const qbA = rows.find((r) => r.player_id === "qbA")!;
+  const qbB = rows.find((r) => r.player_id === "qbB")!;
+  // First QB taken should have been the best QB: he scored 100 where the slot returned 300.
+  assert.deepEqual([qbA.posDrafted, qbA.posFinish, qbA.poe], [1, 2, -200]);
+  assert.deepEqual([qbB.posDrafted, qbB.posFinish, qbB.poe], [2, 1, 200]);
+  assert.equal(rows.find((r) => r.player_id === "wrA")!.poe, 0); // only WR taken: met its own slot
+  assert.deepEqual(teams.map((t) => [t.rid, t.poe]), [[2, 200], [1, -200]]);
+  assert.ok(teams[0].grade < teams[1].grade, "the team that found the better QB grades higher");
 });

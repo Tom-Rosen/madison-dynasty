@@ -318,3 +318,49 @@ export function seriesFrom(p: Pair, me: string) {
     bigLoss: byDiff[byDiff.length - 1]?.diff < 0 ? byDiff[byDiff.length - 1] : undefined,
   };
 }
+
+/** Regular-season points per player across `seasons`, counted on whatever roster he was on (free agents score nothing here). */
+export function playerPoints(seasons: SeasonInput[]) {
+  const pts = new Map<string, number>();
+  for (const s of seasons)
+    for (const week of regularWeeks(s))
+      for (const m of s.weeks.get(week) ?? [])
+        for (const [id, p] of Object.entries(m.players_points ?? {})) pts.set(id, (pts.get(id) ?? 0) + p);
+  return pts;
+}
+
+export const letterGrade = (z: number) => GRADES.find(([min]) => z >= min)![1];
+
+export type DraftedPick = { pick_no: number; round: number; roster_id: number; player_id: string; pos: string };
+
+/**
+ * Grades a draft by slot within position: the Nth player taken at a position is expected to score what the
+ * Nth-best finisher at that position in this draft scored. Points over expected (poe) is the gap.
+ */
+export function gradeDraft(picks: DraftedPick[], points: Map<string, number>) {
+  const byPos = new Map<string, DraftedPick[]>();
+  for (const p of [...picks].sort((a, b) => a.pick_no - b.pick_no)) byPos.set(p.pos, [...(byPos.get(p.pos) ?? []), p]);
+  const rows = [...byPos].flatMap(([, list]) => {
+    const finish = list.map((p) => points.get(p.player_id) ?? 0).sort((a, b) => b - a);
+    return list.map((p, i) => {
+      const pts = points.get(p.player_id) ?? 0;
+      return { ...p, pts, posDrafted: i + 1, posFinish: 1 + finish.filter((x) => x > pts).length, expected: finish[i], poe: pts - finish[i] };
+    });
+  });
+  rows.sort((a, b) => a.pick_no - b.pick_no);
+
+  const teams = new Map<number, typeof rows>();
+  for (const r of rows) teams.set(r.roster_id, [...(teams.get(r.roster_id) ?? []), r]);
+  const totals = [...teams].map(([rid, list]) => ({ rid, picks: list, poe: sum(list.map((r) => r.poe)), pts: sum(list.map((r) => r.pts)) }));
+  const mu = mean(totals.map((t) => t.poe));
+  const sd = Math.sqrt(variance(totals.map((t) => t.poe))) || 1;
+  return {
+    rows,
+    teams: totals
+      .map((t) => {
+        const byPoe = [...t.picks].sort((a, b) => b.poe - a.poe);
+        return { ...t, grade: letterGrade((t.poe - mu) / sd), best: byPoe[0], worst: byPoe[byPoe.length - 1] };
+      })
+      .sort((a, b) => b.poe - a.poe),
+  };
+}

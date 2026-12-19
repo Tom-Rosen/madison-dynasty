@@ -3,19 +3,49 @@ import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, SortButton, useSort } from "@/components/ui";
-import { inSentence, usePickTable, useTeams } from "@/lib/league";
+import { inSentence, useHistory, usePickTable, useTeams } from "@/lib/league";
+import { DraftReview } from "./draft-review";
 
 export default function PickBoard() {
   const { me } = useIdentity();
   const { teams, byRoster, error } = useTeams();
   const { seasons, rounds, cells, error: pickErr } = usePickTable();
+  const history = useHistory();
   const [chosen, setChosen] = useState<string | null>(null);
   const sorter = useSort<string>("rank", "asc"); // "rank" (standings), "team", or "r<round>"
 
   if (error || pickErr) return <ErrorCard error={error || pickErr} />;
   if (!teams || !seasons || !cells || !rounds) return <Loading rows={10} />;
 
+  // Finished drafts (from league history) sit before the future seasons in the same selector.
+  const past = (history.seasons ?? []).filter((s) => Number(s.season) < Number(seasons[0])).sort((a, b) => Number(a.season) - Number(b.season));
   const season = chosen ?? seasons[0];
+  const pastSeason = past.find((s) => s.season === season);
+  const selector = (
+    <div className="inline-flex flex-wrap rounded-full border border-rule bg-card p-1" role="group" aria-label="Draft season">
+      {[...past.map((s) => s.season), ...seasons].map((s, i) => (
+        <button
+          key={s}
+          aria-pressed={s === season}
+          onClick={() => setChosen(s)}
+          className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"} ${i === past.length && past.length ? "ml-1 border-l border-rule" : ""}`}
+        >
+          {s}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (pastSeason)
+    return (
+      <>
+        <PageHeader title={`The ${season} draft, graded`}>
+          Already happened, so now we get to judge it. Who found value, who reached, and whose picks are already gone.
+        </PageHeader>
+        <div className="mb-6">{selector}</div>
+        {history.players ? <DraftReview season={pastSeason} seasons={history.seasons ?? []} players={history.players} /> : <Loading rows={6} />}
+      </>
+    );
   const roundList = Array.from({ length: rounds }, (_, i) => i + 1);
   const cell = (original: number, round: number) => cells.find((c) => c.season === season && c.original === original && c.round === round)!;
   const tradedCount = cells.filter((c) => c.season === season && c.owner !== c.original).length;
@@ -34,18 +64,7 @@ export default function PickBoard() {
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-full border border-rule bg-card p-1" aria-label="Draft season">
-          {seasons.map((s) => (
-            <button
-              key={s}
-              aria-pressed={s === season}
-              onClick={() => setChosen(s)}
-              className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
+        {selector}
         <span className="text-sm text-muted">{tradedCount} traded. Tap a gold pick to see its owner.</span>
       </div>
 
