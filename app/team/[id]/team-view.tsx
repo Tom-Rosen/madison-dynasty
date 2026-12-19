@@ -46,6 +46,22 @@ export function TeamView({ rosterId }: { rosterId: number }) {
   const owned = picks.cells?.filter((c) => c.owner === rosterId) ?? [];
   const owed = picks.cells?.filter((c) => c.original === rosterId && c.owner !== rosterId) ?? [];
   const isMine = me === rosterId;
+  const filled = starters.filter((id) => id !== "0").length;
+  const sparse = filled < slots.length / 2; // bye week or abandoned lineup: don't lead with a wall of empty rows
+  const slotList = (
+    <ul className="divide-y divide-rule/70">
+      {starters.map((id, i) =>
+        id === "0" ? (
+          <li key={i} className="flex items-center gap-3 py-2.5 text-muted">
+            <span className="smallcaps w-8">{SLOT_LABEL[slots[i]] ?? slots[i]}</span>
+            <span className="italic">Empty slot</span>
+          </li>
+        ) : (
+          <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
+        )
+      )}
+    </ul>
+  );
 
   return (
     <>
@@ -88,67 +104,9 @@ export function TeamView({ rosterId }: { rosterId: number }) {
         </div>
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
-        <div className="space-y-6">
-          <Card className="p-4 sm:p-6">
-            <SectionTitle aside={`${starters.filter((s) => s !== "0").length}/${slots.length}`}>Starting lineup</SectionTitle>
-            {starters.length ? (
-              <ul className="divide-y divide-rule/70">
-                {starters.map((id, i) =>
-                  id === "0" ? (
-                    <li key={i} className="flex items-center gap-3 py-2.5 text-muted">
-                      <span className="smallcaps w-8">{SLOT_LABEL[slots[i]] ?? slots[i]}</span>
-                      <span className="italic">Empty slot</span>
-                    </li>
-                  ) : (
-                    <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
-                  )
-                )}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted">No lineup set. Bold strategy.</p>
-            )}
-          </Card>
-
-          <Card className="p-4 sm:p-6">
-            <SectionTitle aside={`${bench.length} players`}>Bench</SectionTitle>
-            <div className="space-y-4">
-              {benchByPos.map((g) => (
-                <div key={g.pos}>
-                  <div className="smallcaps text-muted">{g.pos}</div>
-                  <ul className="divide-y divide-rule/70">
-                    {g.ids.map((id) => <PlayerRow key={id} id={id} players={players} />)}
-                  </ul>
-                </div>
-              ))}
-              {unknownBench.length > 0 && (
-                <ul className="divide-y divide-rule/70">
-                  {unknownBench.map((id) => <PlayerRow key={id} id={id} players={players} />)}
-                </ul>
-              )}
-            </div>
-          </Card>
-        </div>
-
-        <aside className="space-y-6">
-          <Card className="p-4 sm:p-5">
-            <SectionTitle aside={`${taxi.length}/${league.settings.taxi_slots ?? 4}`}>Taxi squad</SectionTitle>
-            {taxi.length ? (
-              <ul className="divide-y divide-rule/70">{taxi.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
-            ) : (
-              <p className="text-sm text-muted">Empty. Nobody stashed here.</p>
-            )}
-          </Card>
-
-          <Card className="p-4 sm:p-5">
-            <SectionTitle aside={ir.length}>Injured reserve</SectionTitle>
-            {ir.length ? (
-              <ul className="divide-y divide-rule/70">{ir.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
-            ) : (
-              <p className="text-sm text-muted">Nobody hurt. Enjoy it while it lasts.</p>
-            )}
-          </Card>
-
+      {/* One grid so phone order (picks first, for trade research) matches DOM order; desktop puts picks/taxi/IR in the side column. */}
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_auto_auto_1fr]">
+        <div className="lg:col-start-2 lg:row-start-1">
           <Card className="p-4 sm:p-5">
             <SectionTitle aside={<Link href="/picks" className="underline underline-offset-2">Pick board</Link>}>Future picks</SectionTitle>
             {!picks.seasons ? (
@@ -203,7 +161,77 @@ export function TeamView({ rosterId }: { rosterId: number }) {
               </div>
             )}
           </Card>
-        </aside>
+        </div>
+        <div className="space-y-6 lg:col-start-1 lg:row-span-4 lg:row-start-1">
+          <Card className="p-4 sm:p-6">
+            <SectionTitle aside={`${filled}/${slots.length}`}>Starting lineup</SectionTitle>
+            {!starters.length ? (
+              <p className="text-sm text-muted">No lineup set. Bold strategy.</p>
+            ) : sparse ? (
+              <>
+                <p className="text-sm text-muted">
+                  Only {filled} of {slots.length} slots filled this week. Either a playoff bye or a very bold strategy.
+                </p>
+                {filled > 0 && (
+                  <ul className="mt-1 divide-y divide-rule/70">
+                    {starters.map((id, i) =>
+                      id === "0" ? null : <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
+                    )}
+                  </ul>
+                )}
+                <details className="group mt-1 border-t border-rule/70">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                    <span aria-hidden className="transition group-open:rotate-90">›</span>
+                    <span className="group-open:hidden">Show all {slots.length} slots</span>
+                    <span className="hidden group-open:inline">Hide empty slots</span>
+                  </summary>
+                  {slotList}
+                </details>
+              </>
+            ) : (
+              slotList
+            )}
+          </Card>
+
+          <Card className="p-4 sm:p-6">
+            <SectionTitle aside={`${bench.length} players`}>Bench</SectionTitle>
+            <div className="space-y-4">
+              {benchByPos.map((g) => (
+                <div key={g.pos}>
+                  <div className="smallcaps text-muted">{g.pos}</div>
+                  <ul className="divide-y divide-rule/70">
+                    {g.ids.map((id) => <PlayerRow key={id} id={id} players={players} />)}
+                  </ul>
+                </div>
+              ))}
+              {unknownBench.length > 0 && (
+                <ul className="divide-y divide-rule/70">
+                  {unknownBench.map((id) => <PlayerRow key={id} id={id} players={players} />)}
+                </ul>
+              )}
+            </div>
+          </Card>
+        </div>
+        <div className="lg:col-start-2">
+          <Card className="p-4 sm:p-5">
+            <SectionTitle aside={`${taxi.length}/${league.settings.taxi_slots ?? 4}`}>Taxi squad</SectionTitle>
+            {taxi.length ? (
+              <ul className="divide-y divide-rule/70">{taxi.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
+            ) : (
+              <p className="text-sm text-muted">Empty. Nobody stashed here.</p>
+            )}
+          </Card>
+        </div>
+        <div className="lg:col-start-2">
+          <Card className="p-4 sm:p-5">
+            <SectionTitle aside={ir.length}>Injured reserve</SectionTitle>
+            {ir.length ? (
+              <ul className="divide-y divide-rule/70">{ir.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
+            ) : (
+              <p className="text-sm text-muted">Nobody hurt. Enjoy it while it lasts.</p>
+            )}
+          </Card>
+        </div>
       </div>
     </>
   );
