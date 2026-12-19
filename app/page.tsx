@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { useIdentity } from "@/components/identity";
+import { AllTimeStandings } from "@/components/all-time-standings";
 import { PlayoffSections, usePlayoffs } from "@/components/playoffs";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
 import { fmtPts as fmt, inSentence, ordinal, record, usePickTable, useTeams, type Team } from "@/lib/league";
@@ -87,6 +88,7 @@ export default function Standings() {
         {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
         </p>
         {table}
+        <AllTimeStandings />
       </>
     );
   }
@@ -109,6 +111,7 @@ export default function Standings() {
       )}
 
 {table}
+      <AllTimeStandings />
     </>
   );
 }

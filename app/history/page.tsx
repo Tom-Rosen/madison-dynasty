@@ -6,7 +6,7 @@ import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle
 import { fmtMargin, fmtPts, inSentence, useHistory, useTeams, type Manager } from "@/lib/league";
 import { finalPlaces, margin, recordBook, seasonGames, series, type Game, type Side } from "@/lib/stats";
 
-export default function HistoryPage() {
+export default function HallOfFamePage() {
   const { seasons, players, who, error, isLoading } = useHistory();
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !seasons || !players) return <Loading />;
@@ -15,7 +15,7 @@ export default function HistoryPage() {
   const n = seasons.length;
   return (
     <>
-      <PageHeader title="History">
+      <PageHeader title="Hall of Fame">
         {n} {n === 1 ? "season" : "seasons"} on Sleeper, {book.games} games, {Math.round(book.points).toLocaleString("en-US")} points. The record book only gets longer, and so do the grudges.
       </PageHeader>
 
