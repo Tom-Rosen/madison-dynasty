@@ -39,7 +39,11 @@ export function TeamView({ rosterId }: { rosterId: number }) {
   })).filter((g) => g.ids.length);
   const unknownBench = players ? bench.filter((id) => !POS_ORDER.includes(players[id]?.p ?? "")) : [];
 
-  const ages = (r.players ?? []).map((id) => players?.[id]?.a).filter((a): a is number => !!a);
+  // Kickers and team defenses would skew the dynasty age signal
+  const ages = (r.players ?? [])
+    .filter((id) => !["K", "DEF"].includes(players?.[id]?.p ?? ""))
+    .map((id) => players?.[id]?.a)
+    .filter((a): a is number => !!a);
   const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : "–";
   const counts = POS_ORDER.slice(0, 4).map((pos) => [pos, (r.players ?? []).filter((id) => players?.[id]?.p === pos).length] as const);
 
@@ -81,13 +85,15 @@ export function TeamView({ rosterId }: { rosterId: number }) {
         </div>
         <dl className="mt-6 grid grid-cols-4 divide-x divide-rule rounded-2xl border border-rule bg-card py-3 text-center">
           {[
-            ["Record", record(team)],
-            ["PF", fmtPts(team.pf)],
-            ["PA", fmtPts(team.pa)],
-            ["Avg age", avgAge],
-          ].map(([k, v]) => (
+            ["Record", record(team), "Wins and losses"],
+            ["PF", fmtPts(team.pf), "Points for"],
+            ["PA", fmtPts(team.pa), "Points against"],
+            ["Avg age", avgAge, "Average age, not counting kickers and defenses"],
+          ].map(([k, v, full]) => (
             <div key={k} className="px-1">
-              <dt className="smallcaps text-muted">{k}</dt>
+              <dt className="smallcaps text-muted">
+                <abbr title={full} className="no-underline">{k}</abbr>
+              </dt>
               <dd className="font-display text-lg font-semibold sm:text-2xl">{v}</dd>
             </div>
           ))}

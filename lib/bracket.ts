@@ -87,6 +87,6 @@ export function teamPath(rosterId: number, b: Brackets, currentWeek: number, pla
 }
 
 /** The game a team plays next if it moves on from `match` (winning in the winners bracket, losing in the losers bracket). */
-export function nextIfAdvance(kind: Kind, match: BracketMatch, bracket: BracketMatch[]) {
+export function nextIfAdvance(match: BracketMatch, bracket: BracketMatch[]) {
   return bracket.find((x) => x.t1_from?.w === match.m || x.t2_from?.w === match.m);
 }

@@ -49,11 +49,25 @@ export function PosChip({ pos, className = "" }: { pos: string; className?: stri
   );
 }
 
+// Plain-English names for lineup slot abbreviations (shown as a tooltip and read by screen readers)
+const SLOT_FULL: Record<string, string> = {
+  SF: "Superflex: QB, RB, WR or TE",
+  FLX: "Flex: RB, WR or TE",
+  RFX: "Receiver flex: WR or TE",
+  "W/R": "WR or RB flex",
+  DEF: "Team defense",
+  K: "Kicker",
+};
+
 export function PlayerRow({ id, players, slot }: { id: string; players?: Players; slot?: string }) {
   const p = players?.[id];
   return (
     <li className="flex items-center gap-3 py-2.5">
-      {slot && <span className="smallcaps w-8 shrink-0 text-muted">{slot}</span>}
+      {slot && (
+        <abbr title={SLOT_FULL[slot] ?? slot} className="smallcaps w-8 shrink-0 text-muted no-underline">
+          {slot}
+        </abbr>
+      )}
       <PosChip pos={p?.p ?? "?"} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{p?.n ?? (players ? "Unknown player" : "…")}</div>

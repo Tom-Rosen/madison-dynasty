@@ -147,7 +147,13 @@ function MoveRow({ t, team, players }: { t: Transaction; team?: Team; players?: 
       <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={32} className="mt-0.5" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-semibold">{team?.name}</span>
+          {team ? (
+            <Link href={`/team/${team.rosterId}`} className="truncate text-sm font-semibold hover:underline">
+              {team.name}
+            </Link>
+          ) : (
+            <span className="truncate text-sm font-semibold">Unknown team</span>
+          )}
           <span className="shrink-0 text-xs text-muted">{date(t.created)}</span>
         </div>
         <ul className="mt-1 space-y-0.5 text-sm">

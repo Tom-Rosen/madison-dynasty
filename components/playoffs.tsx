@@ -257,7 +257,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
       const hadBye = path.kind === "winners" && !bracket.some((m) => m.r === 1 && (m.t1 === me || m.t2 === me));
       headline = hadBye ? "First-round bye. Feet up." : `${label} in week ${week}`;
     }
-    const next = nextIfAdvance(path.kind, path.match, bracket);
+    const next = nextIfAdvance(path.match, bracket);
     const nextLabel = next ? matchLabel(path.kind, next, last, teams) : undefined;
     if (path.kind === "winners") {
       if (path.match.p === 1) detail = "Win this and you’re the champion. No pressure.";

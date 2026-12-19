@@ -67,7 +67,7 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-[0.07] [background:repeating-linear-gradient(90deg,var(--color-field)_0_1px,transparent_1px_10%)]" />
       <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-gold-soft blur-3xl" />
 
-      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
+      <div className="relative mx-auto flex w-full max-w-md flex-1 flex-col pt-[12vh]">
         <h1 className="animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:60ms] sm:text-7xl">
           Madison
           <br />
