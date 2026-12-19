@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Matchup, Players } from "./sleeper";
-import { allPlay, managerCareer, optimalPoints, powerRatings, recordBook, weekGames, weekReport, type SeasonInput } from "./stats.ts";
+import { allPlay, managerCareer, optimalPoints, powerRatings, recordBook, series, seriesFrom, weekGames, weekReport, type SeasonInput } from "./stats.ts";
 
 const players: Players = {
   q1: { n: "QB One", p: "QB", t: null, a: 25 },
@@ -84,4 +84,16 @@ test("streaks carry across seasons and the worst call compares only eligible, st
 
   const book = recordBook([b, a], players);
   assert.deepEqual([book.winStreak[0].owner, book.winStreak[0].len], ["u1", 2]);
+});
+
+test("a series reads the same from either side, with the longest run and biggest wins", () => {
+  const g = (week: number, a: number, b: number) => ({ season: "2025", week, a: { rid: 1, owner: "u1", pts: a }, b: { rid: 2, owner: "u2", pts: b } });
+  const [pair] = series([g(1, 100, 90), g(2, 80, 120), g(3, 110, 100), g(4, 130, 95)]);
+  const mine = seriesFrom(pair, "u1");
+  assert.deepEqual([mine.w, mine.l, mine.run?.won, mine.run?.len], [3, 1, true, 2]);
+  assert.equal(mine.bigWin?.diff, 35);
+  assert.equal(mine.bigLoss?.diff, -40);
+  const theirs = seriesFrom(pair, "u2");
+  assert.deepEqual([theirs.w, theirs.l, theirs.bigWin?.diff], [1, 3, 40]);
+  assert.equal(theirs.avg, -mine.avg);
 });

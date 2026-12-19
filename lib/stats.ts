@@ -287,3 +287,32 @@ export function managerCareer(seasons: SeasonInput[], owner: string) {
     worst: byPts[byPts.length - 1],
   };
 }
+
+/** One series told from manager `me`'s side: every meeting oldest first, totals, longest run and biggest win each way. */
+export function seriesFrom(p: Pair, me: string) {
+  const games = p.games.map((g) => {
+    const [mine, theirs] = g.a.owner === me ? [g.a, g.b] : [g.b, g.a];
+    return { g, me: mine.pts, opp: theirs.pts, diff: mine.pts - theirs.pts };
+  });
+  let run: { won: boolean; len: number; from: Game; to: Game } | undefined;
+  let cur: typeof run;
+  for (const x of games) {
+    if (x.diff === 0) cur = undefined;
+    else if (cur && cur.won === x.diff > 0) cur = { ...cur, len: cur.len + 1, to: x.g };
+    else cur = { won: x.diff > 0, len: 1, from: x.g, to: x.g };
+    if (cur && cur.len >= (run?.len ?? 0)) run = cur; // ties go to the most recent run
+  }
+  const byDiff = [...games].sort((a, b) => b.diff - a.diff);
+  return {
+    games,
+    w: games.filter((x) => x.diff > 0).length,
+    l: games.filter((x) => x.diff < 0).length,
+    t: games.filter((x) => x.diff === 0).length,
+    pf: sum(games.map((x) => x.me)),
+    pa: sum(games.map((x) => x.opp)),
+    avg: mean(games.map((x) => x.diff)),
+    run,
+    bigWin: byDiff[0]?.diff > 0 ? byDiff[0] : undefined,
+    bigLoss: byDiff[byDiff.length - 1]?.diff < 0 ? byDiff[byDiff.length - 1] : undefined,
+  };
+}

@@ -1,6 +1,7 @@
 "use client";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
+import { RivalryGrid } from "@/components/rivalry-grid";
 import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle } from "@/components/ui";
 import { fmtMargin, fmtPts, inSentence, useHistory, useTeams, type Manager } from "@/lib/league";
 import { finalPlaces, margin, recordBook, seasonGames, series, type Game, type Side } from "@/lib/stats";
@@ -178,85 +179,27 @@ function GameRecord({ label, rows, who }: { label: string; rows: Game[]; who: (o
 }
 
 function HeadToHead() {
-  const { seasons, who, managers } = useHistory();
+  const { seasons, who } = useHistory();
   const { byRoster } = useTeams();
   const { me } = useIdentity();
-  const myOwner = me ? byRoster.get(me)?.roster.owner_id ?? undefined : undefined;
-  const current = [...(managers ?? [])].filter(([, m]) => m.rosterId).sort((a, b) => a[1].name.localeCompare(b[1].name));
-  const [chosen, setChosen] = useState<string>();
-  const owner = chosen ?? myOwner ?? current[0]?.[0];
-  if (!seasons || !owner) return null;
-
-  const all = series(seasons.flatMap(seasonGames));
-  const mine = all
-    .filter((p) => p.a === owner || p.b === owner)
-    .map((p) => {
-      const flip = p.b === owner;
-      return { opp: flip ? p.a : p.b, w: flip ? p.bw : p.aw, l: flip ? p.aw : p.bw, t: p.t, avg: (flip ? -p.diff : p.diff) / p.games.length, last: p.games[p.games.length - 1] };
-    })
-    .sort((a, b) => b.w - b.l - (a.w - a.l) || b.avg - a.avg);
-  const lopsided = [...all].sort((x, y) => Math.abs(y.aw - y.bw) - Math.abs(x.aw - x.bw) || y.games.length - x.games.length)[0];
+  if (!seasons) return null;
+  const games = seasons.flatMap(seasonGames);
+  const lopsided = [...series(games)].sort((x, y) => Math.abs(y.aw - y.bw) - Math.abs(x.aw - x.bw) || y.games.length - x.games.length)[0];
   const [boss, victim] = lopsided && lopsided.aw >= lopsided.bw ? [lopsided.a, lopsided.b] : [lopsided?.b, lopsided?.a];
 
   return (
     <section>
       <SectionTitle aside="every meeting on Sleeper, playoffs included">Head to head</SectionTitle>
-      {lopsided && boss && victim && (
-        <p className="mb-4 max-w-prose text-sm text-muted">
-          Most one-sided rivalry: <strong className="text-ink">{inSentence(who(boss).name)}</strong> is {Math.max(lopsided.aw, lopsided.bw)}–{Math.min(lopsided.aw, lopsided.bw)} against{" "}
-          <strong className="text-ink">{inSentence(who(victim).name)}</strong>. Somebody owns somebody.
-        </p>
-      )}
-      <label className="mb-3 flex max-w-sm flex-col gap-1 text-sm font-medium">
-        Show the series for
-        <select
-          value={owner}
-          onChange={(e) => setChosen(e.target.value)}
-          className="min-h-11 rounded-xl border border-rule bg-card px-3 text-base"
-        >
-          {current.map(([id, m]) => (
-            <option key={id} value={id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <Card className="overflow-hidden">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="smallcaps border-b border-rule text-left text-muted">
-              <th scope="col" className="py-2 pl-4 font-normal">Opponent</th>
-              <th scope="col" className="py-2 pr-2 text-right font-normal">W–L</th>
-              <th scope="col" className="py-2 pr-4 text-right font-normal">
-                <abbr title="Average margin per meeting" className="no-underline">Avg</abbr>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-rule">
-            {mine.map((r) => {
-              const lastWon = (r.last.a.owner === owner ? r.last.a.pts > r.last.b.pts : r.last.b.pts > r.last.a.pts);
-              return (
-                <tr key={r.opp}>
-                  <td className="max-w-0 py-2.5 pl-4">
-                    <ManagerTag m={who(r.opp)} size={22} />
-                    <div className="mt-0.5 pl-8 text-xs text-muted">
-                      Last: {lastWon ? "won" : "lost"} in {r.last.season} wk {r.last.week}
-                    </div>
-                  </td>
-                  <td className="py-2.5 pr-2 text-right align-top font-display text-lg font-semibold tabular-nums">
-                    {r.w}–{r.l}
-                    {r.t ? `–${r.t}` : ""}
-                  </td>
-                  <td className={`py-2.5 pr-4 text-right align-top font-semibold tabular-nums ${r.avg >= 0 ? "text-field" : "text-brick"}`}>
-                    {r.avg >= 0 ? "+" : "−"}
-                    {fmtPts(Math.abs(r.avg))}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Card>
+      <p className="mb-4 max-w-prose text-sm text-muted">
+        Read across: each cell is that row’s record against the column. Hover or tap a cell for the whole series.
+        {lopsided && boss && victim && (
+          <>
+            {" "}Most one-sided so far: <strong className="text-ink">{inSentence(who(boss).name)}</strong> is {Math.max(lopsided.aw, lopsided.bw)}–{Math.min(lopsided.aw, lopsided.bw)} against{" "}
+            <strong className="text-ink">{inSentence(who(victim).name)}</strong>.
+          </>
+        )}
+      </p>
+      <RivalryGrid games={games} who={who} me={me ? byRoster.get(me)?.roster.owner_id ?? undefined : undefined} />
     </section>
   );
 }
