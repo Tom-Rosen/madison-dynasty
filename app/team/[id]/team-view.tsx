@@ -1,0 +1,202 @@
+"use client";
+import Link from "next/link";
+import { useIdentity } from "@/components/identity";
+import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/components/ui";
+import { ordinal, record, usePickTable, useTeams } from "@/lib/league";
+import { usePlayers } from "@/lib/sleeper";
+
+const POS_ORDER = ["QB", "RB", "WR", "TE", "K", "DEF"];
+const SLOT_LABEL: Record<string, string> = { SUPER_FLEX: "SF", FLEX: "FLX", REC_FLEX: "RFX", WRRB_FLEX: "W/R" };
+
+export function TeamView({ rosterId }: { rosterId: number }) {
+  const { me } = useIdentity();
+  const { league, byRoster, error, isLoading } = useTeams();
+  const { data: players } = usePlayers();
+  const picks = usePickTable();
+
+  if (error) return <ErrorCard error={error} />;
+  if (isLoading || !league) return <Loading />;
+  const team = byRoster.get(rosterId);
+  if (!team) return <p className="text-muted">No team with that ID.</p>;
+
+  const r = team.roster;
+  const starters = r.starters ?? [];
+  const taxi = r.taxi ?? [];
+  const ir = r.reserve ?? [];
+  const elsewhere = new Set([...starters, ...taxi, ...ir]);
+  const bench = (r.players ?? []).filter((id) => !elsewhere.has(id));
+  const slots = league.roster_positions.filter((s) => s !== "BN");
+
+  const benchByPos = POS_ORDER.map((pos) => ({
+    pos,
+    ids: bench.filter((id) => players?.[id]?.p === pos).sort((a, b) => (players?.[a]?.n ?? "").localeCompare(players?.[b]?.n ?? "")),
+  })).filter((g) => g.ids.length);
+  const unknownBench = players ? bench.filter((id) => !POS_ORDER.includes(players[id]?.p ?? "")) : [];
+
+  const ages = (r.players ?? []).map((id) => players?.[id]?.a).filter((a): a is number => !!a);
+  const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : "–";
+  const counts = POS_ORDER.slice(0, 4).map((pos) => [pos, (r.players ?? []).filter((id) => players?.[id]?.p === pos).length] as const);
+
+  const owned = picks.cells?.filter((c) => c.owner === rosterId) ?? [];
+  const owed = picks.cells?.filter((c) => c.original === rosterId && c.owner !== rosterId) ?? [];
+  const isMine = me === rosterId;
+
+  return (
+    <>
+      {/* Team header */}
+      <header className="mb-8 animate-rise">
+        <div className="flex items-center gap-4 sm:gap-6">
+          <Avatar src={team.avatar} name={team.name} size={76} className="ring-4 ring-card" />
+          <div className="min-w-0">
+            <div className="smallcaps text-brick">
+              {ordinal(team.rank)} place{isMine && " · Your team"}
+            </div>
+            <h1 className="mt-1 font-display text-3xl font-bold leading-tight tracking-tight break-words sm:text-5xl">{team.name}</h1>
+            <div className="mt-1 text-sm text-muted">@{team.owner}</div>
+          </div>
+        </div>
+        <dl className="mt-6 grid grid-cols-4 divide-x divide-rule rounded-2xl border border-rule bg-card py-3 text-center">
+          {[
+            ["Record", record(team)],
+            ["PF", team.pf.toFixed(1)],
+            ["PA", team.pa.toFixed(1)],
+            ["Avg age", avgAge],
+          ].map(([k, v]) => (
+            <div key={k} className="px-1">
+              <dt className="smallcaps text-[10px] text-muted">{k}</dt>
+              <dd className="font-display text-lg font-semibold sm:text-2xl">{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+          {counts.map(([pos, n]) => (
+            <span key={pos}>
+              <span className="font-semibold text-ink">{n}</span> {pos}
+            </span>
+          ))}
+          <span>
+            <span className="font-semibold text-ink">{r.players?.length ?? 0}</span> total
+          </span>
+        </div>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="space-y-6">
+          <Card className="p-4 sm:p-6">
+            <SectionTitle aside={`${starters.filter((s) => s !== "0").length}/${slots.length}`}>Starting lineup</SectionTitle>
+            {starters.length ? (
+              <ul className="divide-y divide-rule/70">
+                {starters.map((id, i) =>
+                  id === "0" ? (
+                    <li key={i} className="flex items-center gap-3 py-2.5 text-muted">
+                      <span className="smallcaps w-8">{SLOT_LABEL[slots[i]] ?? slots[i]}</span>
+                      <span className="italic">Empty</span>
+                    </li>
+                  ) : (
+                    <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
+                  )
+                )}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted">No lineup set.</p>
+            )}
+          </Card>
+
+          <Card className="p-4 sm:p-6">
+            <SectionTitle aside={`${bench.length} players`}>Bench</SectionTitle>
+            <div className="space-y-4">
+              {benchByPos.map((g) => (
+                <div key={g.pos}>
+                  <div className="smallcaps text-muted">{g.pos}</div>
+                  <ul className="divide-y divide-rule/70">
+                    {g.ids.map((id) => <PlayerRow key={id} id={id} players={players} />)}
+                  </ul>
+                </div>
+              ))}
+              {unknownBench.length > 0 && (
+                <ul className="divide-y divide-rule/70">
+                  {unknownBench.map((id) => <PlayerRow key={id} id={id} players={players} />)}
+                </ul>
+              )}
+            </div>
+          </Card>
+        </div>
+
+        <aside className="space-y-6">
+          <Card className="p-4 sm:p-5">
+            <SectionTitle aside={`${taxi.length}/${league.settings.taxi_slots ?? 4}`}>Taxi squad</SectionTitle>
+            {taxi.length ? (
+              <ul className="divide-y divide-rule/70">{taxi.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
+            ) : (
+              <p className="text-sm text-muted">Empty</p>
+            )}
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <SectionTitle aside={ir.length}>Injured reserve</SectionTitle>
+            {ir.length ? (
+              <ul className="divide-y divide-rule/70">{ir.map((id) => <PlayerRow key={id} id={id} players={players} />)}</ul>
+            ) : (
+              <p className="text-sm text-muted">Empty</p>
+            )}
+          </Card>
+
+          <Card className="p-4 sm:p-5">
+            <SectionTitle aside={<Link href="/picks" className="underline underline-offset-2">Pick board</Link>}>Future picks</SectionTitle>
+            {!picks.seasons ? (
+              <div className="skeleton h-24" />
+            ) : (
+              <div className="space-y-4">
+                {picks.seasons.map((season) => {
+                  const list = owned.filter((c) => c.season === season).sort((a, b) => a.round - b.round);
+                  return (
+                    <div key={season}>
+                      <div className="flex items-baseline justify-between">
+                        <span className="font-display text-lg font-semibold">{season}</span>
+                        <span className="text-xs text-muted">{list.length} picks</span>
+                      </div>
+                      <ul className="mt-1 flex flex-wrap gap-1.5">
+                        {list.map((c) => {
+                          const via = c.original !== rosterId ? byRoster.get(c.original) : undefined;
+                          return (
+                            <li
+                              key={`${c.round}-${c.original}`}
+                              className={`rounded-lg border px-2 py-1 text-xs ${via ? "border-gold/50 bg-gold-soft" : "border-rule bg-paper"}`}
+                            >
+                              <span className="font-bold">R{c.round}</span>
+                              {via && <span className="text-muted"> via {via.name}</span>}
+                            </li>
+                          );
+                        })}
+                        {!list.length && <li className="text-xs text-muted">None</li>}
+                      </ul>
+                    </div>
+                  );
+                })}
+                {owed.length > 0 && (
+                  <div className="border-t border-rule pt-3">
+                    <div className="smallcaps text-muted">Traded away</div>
+                    <ul className="mt-1.5 space-y-1 text-xs">
+                      {owed
+                        .sort((a, b) => a.season.localeCompare(b.season) || a.round - b.round)
+                        .map((c) => (
+                          <li key={`${c.season}-${c.round}`} className="flex justify-between gap-2">
+                            <span>
+                              {c.season} R{c.round}
+                            </span>
+                            <Link href={`/team/${c.owner}`} className="truncate text-muted hover:text-ink">
+                              → {byRoster.get(c.owner)?.name}
+                            </Link>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
+        </aside>
+      </div>
+    </>
+  );
+}

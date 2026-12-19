@@ -1,0 +1,98 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import { useTeams } from "@/lib/league";
+import { useIdentity } from "./identity";
+import { Avatar } from "./ui";
+
+const STATUS: Record<string, string> = {
+  pre_draft: "Offseason",
+  drafting: "Draft in progress",
+  in_season: "Regular season",
+  post_season: "Playoffs",
+  complete: "Season complete",
+};
+
+const icon = (d: string) => (
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+
+export function Shell({ children }: { children: ReactNode }) {
+  const { me, signOut } = useIdentity();
+  const { league, byRoster } = useTeams();
+  const myTeam = me ? byRoster.get(me) : undefined;
+  const path = usePathname().replace(/\/$/, "") || "/";
+
+  const nav = [
+    { href: "/", label: "Standings", match: path === "/", icon: icon("M4 20V10M10 20V4M16 20v-7M22 20H2") },
+    { href: "/transactions", label: "Moves", match: path.startsWith("/transactions"), icon: icon("M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7") },
+    { href: "/picks", label: "Picks", match: path.startsWith("/picks"), icon: icon("M3 5h18v14H3zM3 10h18M9 5v14M15 5v14") },
+    ...(me
+      ? [{ href: `/team/${me}`, label: "My Team", match: path === `/team/${me}`, icon: icon("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z") }]
+      : []),
+  ];
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-ink/90">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-4 sm:px-6">
+          <div className="smallcaps truncate text-muted">
+            {league ? `${league.season} · ${STATUS[league.status] ?? league.status}` : " "}
+          </div>
+          <button
+            onClick={signOut}
+            className="group flex min-w-0 items-center gap-2 rounded-full border border-rule bg-card py-1 pl-1 pr-3 text-xs transition hover:border-ink"
+            title="Switch team"
+          >
+            {myTeam ? <Avatar src={myTeam.avatar} name={myTeam.name} size={22} /> : <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-rule text-[10px]">👤</span>}
+            <span className="max-w-[9rem] truncate font-semibold">{myTeam?.name ?? (me ? "My team" : "Guest")}</span>
+            <span className="text-muted group-hover:text-brick">· switch</span>
+          </button>
+        </div>
+        <div className="mx-auto flex max-w-5xl items-end justify-between gap-6 px-4 pb-3 pt-2 sm:px-6">
+          <Link href="/" className="font-display text-3xl font-black italic leading-none tracking-tight sm:text-4xl">
+            Madison Dynasty
+          </Link>
+          <nav className="hidden gap-1 sm:flex" aria-label="Main">
+            {nav.map((n) => (
+              <Link
+                key={n.href}
+                href={n.href}
+                aria-current={n.match ? "page" : undefined}
+                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${n.match ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/5 hover:text-ink"}`}
+              >
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <div className="h-[4px] border-b border-ink/90" />
+      </header>
+
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-16 sm:pt-10">{children}</main>
+
+      {/* Phone tab bar */}
+      <nav
+        aria-label="Main"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+      >
+        <div className="mx-auto flex max-w-md">
+          {nav.map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              aria-current={n.match ? "page" : undefined}
+              className={`flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold transition ${n.match ? "text-brick" : "text-muted"}`}
+            >
+              {n.icon}
+              {n.label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </div>
+  );
+}

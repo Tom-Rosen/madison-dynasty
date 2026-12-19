@@ -1,0 +1,107 @@
+"use client";
+// Every Sleeper call lives here. Pages use these hooks and never call fetch directly.
+import useSWR from "swr";
+import { BASE_PATH, LEAGUE_ID } from "./config";
+import type { TradedPick } from "./picks";
+
+const API = "https://api.sleeper.app/v1";
+const MIN = 60_000;
+
+export type League = {
+  league_id: string;
+  name: string;
+  season: string;
+  status: "pre_draft" | "drafting" | "in_season" | "post_season" | "complete";
+  roster_positions: string[];
+  previous_league_id: string | null;
+  settings: { draft_rounds: number; playoff_teams?: number; playoff_week_start?: number; [k: string]: unknown };
+};
+
+export type User = {
+  user_id: string;
+  display_name: string;
+  avatar: string | null;
+  metadata?: { team_name?: string; avatar?: string };
+};
+
+export type Roster = {
+  roster_id: number;
+  owner_id: string | null;
+  players: string[] | null;
+  starters: string[] | null;
+  taxi: string[] | null;
+  reserve: string[] | null;
+  settings: {
+    wins: number;
+    losses: number;
+    ties: number;
+    fpts: number;
+    fpts_decimal?: number;
+    fpts_against?: number;
+    fpts_against_decimal?: number;
+  };
+};
+
+export type Transaction = {
+  transaction_id: string;
+  type: "trade" | "waiver" | "free_agent" | "commissioner";
+  status: "complete" | "failed" | "pending";
+  created: number;
+  leg: number;
+  roster_ids: number[];
+  adds: Record<string, number> | null;
+  drops: Record<string, number> | null;
+  draft_picks: TradedPick[];
+  waiver_budget: { sender: number; receiver: number; amount: number }[];
+  settings: { waiver_bid?: number } | null;
+};
+
+/** Trimmed player map built by scripts/fetch-players.mjs: n=name, p=position, t=NFL team, a=age */
+export type Players = Record<string, { n: string; p: string; t: string | null; a: number | null }>;
+
+async function get<T>(url: string): Promise<T> {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Request failed (${res.status}): ${url}`);
+  return res.json();
+}
+
+// SWR caches each response across pages; `ttl` matches the refresh table in CLAUDE.md.
+function useSleeper<T>(path: string, ttl: number) {
+  return useSWR<T>(API + path, get, { dedupingInterval: ttl, refreshInterval: ttl, revalidateOnFocus: false });
+}
+
+export const useLeague = () => useSleeper<League>(`/league/${LEAGUE_ID}`, 60 * MIN);
+export const useUsers = () => useSleeper<User[]>(`/league/${LEAGUE_ID}/users`, 60 * MIN);
+export const useRosters = () => useSleeper<Roster[]>(`/league/${LEAGUE_ID}/rosters`, 10 * MIN);
+export const useTradedPicks = () => useSleeper<TradedPick[]>(`/league/${LEAGUE_ID}/traded_picks`, 60 * MIN);
+
+const TX_WEEKS = Array.from({ length: 18 }, (_, i) => i + 1);
+
+/** All transactions for the season (weeks 1–18 in parallel), newest first. */
+export function useTransactions() {
+  return useSWR(
+    ["transactions", LEAGUE_ID],
+    async () => {
+      const weeks = await Promise.all(
+        TX_WEEKS.map((w) => get<Transaction[]>(`${API}/league/${LEAGUE_ID}/transactions/${w}`))
+      );
+      return weeks
+        .flat()
+        .filter((t) => t.status === "complete")
+        .sort((a, b) => b.created - a.created);
+    },
+    { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
+  );
+}
+
+/** Static file refreshed daily by the deploy workflow; never fetched from Sleeper in the browser. */
+export function usePlayers() {
+  return useSWR<Players>(`${BASE_PATH}/players.json`, get, {
+    revalidateIfStale: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+  });
+}
+
+export const avatarUrl = (id: string | null | undefined) =>
+  id ? (id.startsWith("http") ? id : `https://sleepercdn.com/avatars/thumbs/${id}`) : null;

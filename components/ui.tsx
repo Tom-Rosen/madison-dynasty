@@ -1,0 +1,117 @@
+"use client";
+import { useState, type ReactNode } from "react";
+import type { Players } from "@/lib/sleeper";
+
+export function Avatar({ src, name, size = 36, className = "" }: { src: string | null; name: string; size?: number; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const style = { width: size, height: size };
+  if (!src || broken) {
+    return (
+      <span
+        style={{ ...style, fontSize: size * 0.4 }}
+        className={`inline-grid shrink-0 place-items-center rounded-full bg-field font-display font-semibold text-paper ${className}`}
+        aria-hidden
+      >
+        {name.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?"}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- static export, Sleeper CDN thumbnails are already small
+    <img
+      src={src}
+      alt=""
+      width={size}
+      height={size}
+      style={style}
+      onError={() => setBroken(true)}
+      className={`shrink-0 rounded-full object-cover ring-1 ring-ink/10 ${className}`}
+    />
+  );
+}
+
+const POS_STYLE: Record<string, string> = {
+  QB: "bg-brick text-white",
+  RB: "bg-field text-white",
+  WR: "bg-[#2b4c7e] text-white",
+  TE: "bg-gold text-white",
+  K: "bg-muted text-white",
+  DEF: "bg-[#6a3e5c] text-white",
+};
+
+export function PosChip({ pos, className = "" }: { pos: string; className?: string }) {
+  return (
+    <span
+      className={`inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] text-[10px] font-bold tracking-wider ${POS_STYLE[pos] ?? "bg-rule text-ink"} ${className}`}
+    >
+      {pos}
+    </span>
+  );
+}
+
+export function PlayerRow({ id, players, slot }: { id: string; players?: Players; slot?: string }) {
+  const p = players?.[id];
+  return (
+    <li className="flex items-center gap-3 py-2.5">
+      {slot && <span className="smallcaps w-8 shrink-0 text-muted">{slot}</span>}
+      <PosChip pos={p?.p ?? "?"} />
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium">{p?.n ?? (players ? "Unknown player" : "…")}</div>
+      </div>
+      <div className="shrink-0 text-right text-xs text-muted">
+        {p?.t ?? "FA"}
+        {p?.a ? <span className="ml-2 text-ink/70">{p.a}y</span> : null}
+      </div>
+    </li>
+  );
+}
+
+export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <section className={`rounded-2xl border border-rule bg-card shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] ${className}`}>
+      {children}
+    </section>
+  );
+}
+
+export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-end justify-between gap-3 border-b border-ink/80 pb-1.5">
+      <h2 className="font-display text-xl font-semibold italic tracking-tight">{children}</h2>
+      {aside && <div className="text-xs text-muted">{aside}</div>}
+    </div>
+  );
+}
+
+export function PageHeader({ kicker, title, children }: { kicker: string; title: string; children?: ReactNode }) {
+  return (
+    <header className="mb-6 animate-rise">
+      <div className="smallcaps text-brick">{kicker}</div>
+      <h1 className="mt-1 font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
+      {children && <div className="mt-2 max-w-prose text-muted">{children}</div>}
+    </header>
+  );
+}
+
+export function Loading({ rows = 6 }: { rows?: number }) {
+  return (
+    <div className="space-y-3" aria-busy="true" aria-label="Loading">
+      <div className="skeleton h-10 w-2/3" />
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton h-14" style={{ opacity: 1 - i * 0.1 }} />
+      ))}
+    </div>
+  );
+}
+
+export function ErrorCard({ error }: { error: unknown }) {
+  return (
+    <Card className="p-6 text-center">
+      <div className="font-display text-2xl italic">Couldn’t reach Sleeper</div>
+      <p className="mt-2 text-sm text-muted">{error instanceof Error ? error.message : "Something went wrong."}</p>
+      <button onClick={() => location.reload()} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-paper">
+        Try again
+      </button>
+    </Card>
+  );
+}

@@ -1,0 +1,126 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useIdentity } from "@/components/identity";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
+import { usePickTable, useTeams } from "@/lib/league";
+
+export default function PickBoard() {
+  const { me } = useIdentity();
+  const { teams, byRoster, error } = useTeams();
+  const { seasons, rounds, cells, error: pickErr } = usePickTable();
+  const [chosen, setChosen] = useState<string | null>(null);
+
+  if (error || pickErr) return <ErrorCard error={error || pickErr} />;
+  if (!teams || !seasons || !cells || !rounds) return <Loading rows={10} />;
+
+  const season = chosen ?? seasons[0];
+  const roundList = Array.from({ length: rounds }, (_, i) => i + 1);
+  const cell = (original: number, round: number) => cells.find((c) => c.season === season && c.original === original && c.round === round)!;
+  const tradedCount = cells.filter((c) => c.season === season && c.owner !== c.original).length;
+
+  const totals = teams
+    .map((t) => ({ team: t, n: cells.filter((c) => c.owner === t.rosterId).length }))
+    .sort((a, b) => b.n - a.n || a.team.name.localeCompare(b.team.name));
+  const maxTotal = Math.max(...totals.map((t) => t.n), 1);
+  const baseline = seasons.length * rounds;
+
+  return (
+    <>
+      <PageHeader kicker="Future capital" title="Pick Board">
+        Who owns every rookie pick for the next {seasons.length} drafts. Highlighted picks have changed hands.
+      </PageHeader>
+
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="tablist" className="inline-flex rounded-full border border-rule bg-card p-1">
+          {seasons.map((s) => (
+            <button
+              key={s}
+              role="tab"
+              aria-selected={s === season}
+              onClick={() => setChosen(s)}
+              className={`rounded-full px-4 py-1.5 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+        <span className="text-sm text-muted">{tradedCount} traded · tap a pick to open its owner</span>
+      </div>
+
+      <Card className="mb-8 overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-rule">
+              <th scope="col" className="smallcaps px-3 py-2.5 text-left font-semibold text-muted sm:px-5">Original team</th>
+              {roundList.map((r) => (
+                <th key={r} scope="col" className="smallcaps px-1 py-2.5 text-center font-semibold text-muted">
+                  Rd {r}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {teams.map((t) => (
+              <tr key={t.rosterId} className={`border-b border-rule/60 last:border-0 ${t.rosterId === me ? "bg-gold-soft/40" : ""}`}>
+                <th scope="row" className="px-3 py-2 text-left font-normal sm:px-5">
+                  <Link href={`/team/${t.rosterId}`} className="flex items-center gap-2">
+                    <Avatar src={t.avatar} name={t.name} size={26} />
+                    <span className="max-w-[5.5rem] truncate font-semibold sm:max-w-[14rem]">{t.name}</span>
+                  </Link>
+                </th>
+                {roundList.map((r) => {
+                  const c = cell(t.rosterId, r);
+                  const traded = c.owner !== c.original;
+                  const owner = byRoster.get(c.owner);
+                  const mine = c.owner === me;
+                  return (
+                    <td key={r} className="px-1 py-1.5 text-center">
+                      {traded ? (
+                        <Link
+                          href={`/team/${c.owner}`}
+                          title={`${season} round ${r}: owned by ${owner?.name}`}
+                          className={`mx-auto flex w-fit items-center gap-1.5 rounded-full border p-1 transition hover:-translate-y-px sm:w-full sm:max-w-[9rem] sm:rounded-lg sm:px-2 ${
+                            mine ? "border-field bg-field text-paper" : "border-gold/60 bg-gold-soft"
+                          }`}
+                        >
+                          <Avatar src={owner?.avatar ?? null} name={owner?.name ?? "?"} size={24} />
+                          <span className="sr-only sm:not-sr-only sm:truncate sm:text-xs sm:font-semibold">{owner?.name}</span>
+                        </Link>
+                      ) : (
+                        <span
+                          title={`${season} round ${r}: kept by ${t.name}`}
+                          className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold ${mine ? "bg-field text-paper" : "text-ink/25"}`}
+                        >
+                          {mine ? "You" : "●"}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      <SectionTitle aside={`${baseline} each to start`}>Picks held, {seasons[0]}–{seasons[seasons.length - 1]}</SectionTitle>
+      <ol className="space-y-2">
+        {totals.map(({ team, n }) => (
+          <li key={team.rosterId} className="flex items-center gap-3">
+            <Avatar src={team.avatar} name={team.name} size={24} />
+            <span className={`w-28 truncate text-sm sm:w-44 ${team.rosterId === me ? "font-bold" : "font-medium"}`}>{team.name}</span>
+            <span className="relative h-5 flex-1 overflow-hidden rounded-full bg-rule/50">
+              <span
+                className={`absolute inset-y-0 left-0 rounded-full ${n > baseline ? "bg-field" : n < baseline ? "bg-brick/80" : "bg-ink/40"}`}
+                style={{ width: `${(n / maxTotal) * 100}%` }}
+              />
+              <span aria-hidden className="absolute inset-y-0 border-l-2 border-dashed border-ink/40" style={{ left: `${(baseline / maxTotal) * 100}%` }} />
+            </span>
+            <span className="w-8 text-right font-display text-lg font-semibold">{n}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
