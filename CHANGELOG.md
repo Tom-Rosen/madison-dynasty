@@ -5,7 +5,8 @@ What changed on the Madison Dynasty site, newest first.
 ## 2026-12-18
 
 ### News and Overview
-- **The Standings page has two tabs.** **News** opens first: the playoff bracket (or your team card in the regular season), the stories below, and this season's table. **Overview** has the all-time standings and the head-to-head grid, which moved there from the Hall of Fame.
+- **News and Overview replace Standings in the menu.** **News** is the home page: the playoff bracket (or your team card in the regular season), the stories below, and this season's table. **Overview** has the all-time standings and the head-to-head grid, which moved there from the Hall of Fame.
+- Tablets now use the bottom tab bar too, since seven menu items don't fit across the top until desktop width.
 - **Around the league:** stories written from the league's own data:
   - 📰 last week's recap (high score, blowout, closest call, low score)
   - 🏛️ record watch when a score lands in the league's all-time top or bottom five

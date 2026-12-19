@@ -1,21 +1,18 @@
 "use client";
 import Link from "next/link";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { useIdentity } from "@/components/identity";
-import { AllTimeStandings } from "@/components/all-time-standings";
-import { HeadToHead } from "@/components/head-to-head";
 import { Headlines } from "@/components/headlines";
 import { PlayoffSections, usePlayoffs } from "@/components/playoffs";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, Segmented, SortButton, useSort } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, SortButton, useSort } from "@/components/ui";
 import { fmtPts as fmt, inSentence, ordinal, record, usePickTable, useTeams, type Team } from "@/lib/league";
 
-export default function Standings() {
+export default function News() {
   const { me } = useIdentity();
   const { league, teams, error, isLoading } = useTeams();
   const picks = usePickTable();
   const playoffs = usePlayoffs();
   const sorter = useSort<"rank" | "team" | "wl" | "pf" | "pa">("rank", "asc");
-  const [tab, setTab] = useState<"news" | "overview">("news");
 
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !teams || !league || playoffs.loading) return <Loading rows={10} />;
@@ -95,28 +92,6 @@ export default function Standings() {
       {record(teams[teams.length - 1])}. Sorted by record, then points for; the bar under each name is points for.
     </>
   );
-  const tabs = (
-    <Segmented
-      label="Choose a view"
-      className="mb-6"
-      value={tab}
-      onChange={setTab}
-      options={[["news", "News"], ["overview", "Overview"]] as const}
-    />
-  );
-
-  if (tab === "overview")
-    return (
-      <>
-        <PageHeader title="Overview">Every season on Sleeper in one table, and every rivalry in one grid. This is where grudges get their numbers.</PageHeader>
-        {tabs}
-        <div className="space-y-12">
-          <AllTimeStandings />
-          <HeadToHead />
-        </div>
-      </>
-    );
-
   const losers = teams.length - playoffTeams;
   return (
     <>
@@ -125,9 +100,8 @@ export default function Standings() {
           {playoffTeams} teams chasing the trophy, {losers} trying not to finish last.
         </PageHeader>
       ) : (
-        <PageHeader title="Standings">{summary}</PageHeader>
+        <PageHeader title="News">{summary}</PageHeader>
       )}
-      {tabs}
 
       {playoffs.active ? (
         <PlayoffSections playoffs={playoffs} byRoster={new Map(teams.map((t) => [t.rosterId, t]))} me={me} />

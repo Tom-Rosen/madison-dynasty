@@ -27,7 +27,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname().replace(/\/$/, "") || "/";
 
   const nav = [
-    { href: "/", label: "Standings", match: path === "/", icon: icon("M4 20V10M10 20V4M16 20v-7M22 20H2") },
+    { href: "/", label: "News", match: path === "/", icon: icon("M4 4h13v16H6a2 2 0 0 1-2-2zM17 8h3v10a2 2 0 0 1-2 2M8 8h5M8 12h5M8 16h3") },
+    { href: "/overview", label: "Overview", match: path.startsWith("/overview"), icon: icon("M4 20V10M10 20V4M16 20v-7M22 20H2") },
     { href: "/seasons", label: "Seasons", match: path.startsWith("/seasons"), icon: icon("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4") },
     { href: "/transactions", label: "Moves", match: path.startsWith("/transactions"), icon: icon("M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7") },
     { href: "/picks", label: "Picks", match: path.startsWith("/picks"), icon: icon("M3 5h18v14H3zM3 10h18M9 5v14M15 5v14") },
@@ -64,13 +65,13 @@ export function Shell({ children }: { children: ReactNode }) {
           <Link href="/" className="font-display text-3xl font-black italic leading-none tracking-tight sm:text-4xl">
             Madison Dynasty
           </Link>
-          <nav className="hidden gap-1 sm:flex" aria-label="Main">
+          <nav className="hidden gap-1 lg:flex" aria-label="Main">
             {nav.map((n) => (
               <Link
                 key={n.href}
                 href={n.href}
                 aria-current={n.match ? "page" : undefined}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${n.match ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/5 hover:text-ink"}`}
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition ${n.match ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/5 hover:text-ink"}`}
               >
                 {n.label}
               </Link>
@@ -80,12 +81,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="h-[4px] border-b border-ink/90" />
       </header>
 
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-16 sm:pt-10">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pt-10 lg:pb-16">{children}</main>
 
-      {/* Phone tab bar */}
+      {/* Phone and tablet tab bar */}
       <nav
         aria-label="Main"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-rule bg-card/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto flex max-w-md">
           {nav.map((n) => (
@@ -93,7 +94,7 @@ export function Shell({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               aria-current={n.match ? "page" : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 text-[11px] font-semibold tracking-tight transition ${n.match ? "text-brick" : "text-muted"}`}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 ${nav.length > 6 ? "text-[10px]" : "text-[11px]"} font-semibold tracking-tight transition ${n.match ? "text-brick" : "text-muted"}`}
             >
               {n.icon}
               {n.label}
