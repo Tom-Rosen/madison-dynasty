@@ -48,7 +48,7 @@ export default function Standings() {
               {playoffTeams > 0 && i === playoffTeams && (
                 <li aria-hidden className="flex items-center gap-3 px-4 py-1 sm:px-6">
                   <span className="h-px flex-1 border-t border-dashed border-brick/60" />
-                  <span className="smallcaps text-[10px] text-brick">Playoff line</span>
+                  <span className="smallcaps text-brick">Playoff line</span>
                   <span className="h-px flex-1 border-t border-dashed border-brick/60" />
                 </li>
               )}
@@ -60,7 +60,7 @@ export default function Standings() {
                   href={`/team/${t.rosterId}`}
                   className={`grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule/70 px-4 py-3 transition last:border-0 hover:bg-paper/70 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6 ${t.rosterId === me ? "bg-gold-soft/70 hover:bg-gold-soft" : ""}`}
                 >
-                  <span className={`font-display text-2xl font-bold italic ${t.rank <= 3 ? "text-brick" : "text-ink/40"}`}>{t.rank}</span>
+                  <span className={`font-display text-2xl font-bold italic ${t.rank <= 3 ? "text-brick" : "text-muted"}`}>{t.rank}</span>
                   <span className="flex min-w-0 items-center gap-3">
                     <Avatar src={t.avatar} name={t.name} size={38} />
                     <span className="min-w-0 flex-1">

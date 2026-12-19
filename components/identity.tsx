@@ -95,7 +95,7 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
                 setError("");
               }}
               placeholder="e.g. Kraft Macaroni"
-              className="min-w-0 flex-1 bg-transparent py-2 font-display text-2xl outline-none placeholder:text-ink/25"
+              className="min-w-0 flex-1 bg-transparent py-2 font-display text-2xl outline-none placeholder:text-ink/60"
             />
             <button
               type="submit"

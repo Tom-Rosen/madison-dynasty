@@ -30,21 +30,20 @@ export default function Transactions() {
       </PageHeader>
 
       <div className="sticky top-0 z-10 -mx-4 mb-5 flex flex-wrap items-center gap-2 bg-paper/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
-        <div role="tablist" className="inline-flex rounded-full border border-rule bg-card p-1">
+        <div className="inline-flex rounded-full border border-rule bg-card p-1" aria-label="Show">
           {([["trades", `Trades · ${trades.length}`], ["moves", `Waivers & FA · ${moves.length}`]] as const).map(([k, label]) => (
             <button
               key={k}
-              role="tab"
-              aria-selected={tab === k}
+              aria-pressed={tab === k}
               onClick={() => setTab(k)}
-              className={`rounded-full px-4 py-1.5 text-sm font-semibold transition ${tab === k ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+              className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${tab === k ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
             >
               {label}
             </button>
           ))}
         </div>
         {me != null && (
-          <label className="ml-auto flex cursor-pointer items-center gap-2 text-sm text-muted">
+          <label className="ml-auto flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
             <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-brick" />
             Only my team
           </label>
@@ -100,7 +99,7 @@ function TradeCard({ t, byRoster, players, me, delay }: { t: Transaction; byRost
                 <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={30} />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold leading-tight">{team?.name}</span>
-                  <span className="smallcaps text-[10px] text-muted">receives</span>
+                  <span className="smallcaps text-muted">receives</span>
                 </span>
               </Link>
               <ul className="mt-3 space-y-2">
@@ -113,7 +112,7 @@ function TradeCard({ t, byRoster, players, me, delay }: { t: Transaction; byRost
                 ))}
                 {picks.map((p) => (
                   <li key={`${p.season}-${p.round}-${p.roster_id}`} className="flex items-center gap-2.5">
-                    <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] border border-gold bg-gold-soft text-[10px] font-bold text-gold">PICK</span>
+                    <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] border border-gold bg-gold-soft text-[11px] font-bold text-gold-ink">PICK</span>
                     <span className="font-medium">
                       {p.season} Round {p.round}
                     </span>
@@ -124,7 +123,7 @@ function TradeCard({ t, byRoster, players, me, delay }: { t: Transaction; byRost
                 ))}
                 {faab > 0 && (
                   <li className="flex items-center gap-2.5">
-                    <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] bg-field-soft text-[10px] font-bold text-field">$</span>
+                    <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] bg-field-soft text-[11px] font-bold text-field">$</span>
                     <span className="font-medium">${faab} FAAB</span>
                   </li>
                 )}
@@ -169,7 +168,7 @@ function MoveRow({ t, team, players }: { t: Transaction; team?: Team; players?: 
         </ul>
       </div>
       <div className="shrink-0 self-center text-right">
-        <span className="smallcaps block text-[10px] text-muted">{t.type === "waiver" ? "Waiver" : t.type === "free_agent" ? "Free agent" : "Commish"}</span>
+        <span className="smallcaps block text-muted">{t.type === "waiver" ? "Waiver" : t.type === "free_agent" ? "Free agent" : "Commish"}</span>
         {bid != null && t.type === "waiver" && <span className="font-display text-lg font-semibold">${bid}</span>}
       </div>
     </div>

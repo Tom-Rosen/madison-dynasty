@@ -33,14 +33,13 @@ export default function PickBoard() {
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" className="inline-flex rounded-full border border-rule bg-card p-1">
+        <div className="inline-flex rounded-full border border-rule bg-card p-1" aria-label="Draft season">
           {seasons.map((s) => (
             <button
               key={s}
-              role="tab"
-              aria-selected={s === season}
+              aria-pressed={s === season}
               onClick={() => setChosen(s)}
-              className={`rounded-full px-4 py-1.5 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
+              className={`min-h-11 rounded-full px-4 font-display text-base font-semibold transition ${s === season ? "bg-ink text-paper" : "text-muted hover:text-ink"}`}
             >
               {s}
             </button>
@@ -142,7 +141,7 @@ export default function PickBoard() {
                       ) : (
                         <span
                           title={`${season} round ${r}: kept by ${t.name}`}
-                          className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[10px] font-bold ${mine ? "bg-field text-paper" : "text-ink/25"}`}
+                          className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold ${mine ? "bg-field text-paper" : "text-muted"}`}
                         >
                           <span aria-hidden>{mine ? "You" : "●"}</span>
                           <span className="sr-only">Kept by {t.name}</span>

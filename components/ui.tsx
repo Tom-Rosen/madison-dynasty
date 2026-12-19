@@ -34,7 +34,7 @@ const POS_STYLE: Record<string, string> = {
   QB: "bg-brick text-white",
   RB: "bg-field text-white",
   WR: "bg-[#2b4c7e] text-white",
-  TE: "bg-gold text-white",
+  TE: "bg-gold text-ink",
   K: "bg-muted text-white",
   DEF: "bg-[#6a3e5c] text-white",
 };
@@ -42,7 +42,7 @@ const POS_STYLE: Record<string, string> = {
 export function PosChip({ pos, className = "" }: { pos: string; className?: string }) {
   return (
     <span
-      className={`inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] text-[10px] font-bold tracking-wider ${POS_STYLE[pos] ?? "bg-rule text-ink"} ${className}`}
+      className={`inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] text-[11px] font-bold tracking-wide ${POS_STYLE[pos] ?? "bg-rule text-ink"} ${className}`}
     >
       {pos}
     </span>

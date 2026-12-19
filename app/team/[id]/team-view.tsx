@@ -87,7 +87,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
             ["Avg age", avgAge],
           ].map(([k, v]) => (
             <div key={k} className="px-1">
-              <dt className="smallcaps text-[10px] text-muted">{k}</dt>
+              <dt className="smallcaps text-muted">{k}</dt>
               <dd className="font-display text-lg font-semibold sm:text-2xl">{v}</dd>
             </div>
           ))}
@@ -108,7 +108,7 @@ export function TeamView({ rosterId }: { rosterId: number }) {
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_auto_auto_1fr]">
         <div className="lg:col-start-2 lg:row-start-1">
           <Card className="p-4 sm:p-5">
-            <SectionTitle aside={<Link href="/picks" className="underline underline-offset-2">Pick board</Link>}>Future picks</SectionTitle>
+            <SectionTitle aside={<Link href="/picks" className="-my-3 inline-flex min-h-11 items-center underline underline-offset-2">Pick board</Link>}>Future picks</SectionTitle>
             {!picks.seasons ? (
               <div className="skeleton h-24" />
             ) : (
@@ -142,16 +142,19 @@ export function TeamView({ rosterId }: { rosterId: number }) {
                 {owed.length > 0 && (
                   <div className="border-t border-rule pt-3">
                     <div className="smallcaps text-muted">Traded away</div>
-                    <ul className="mt-1.5 space-y-1 text-xs">
+                    <ul className="mt-1 divide-y divide-rule/60 text-sm">
                       {owed
                         .sort((a, b) => a.season.localeCompare(b.season) || a.round - b.round)
                         .map((c) => (
-                          <li key={`${c.season}-${c.round}`} className="flex justify-between gap-2">
-                            <span>
-                              {c.season} R{c.round}
-                            </span>
-                            <Link href={`/team/${c.owner}`} className="truncate text-muted hover:text-ink">
-                              → {byRoster.get(c.owner)?.name}
+                          <li key={`${c.season}-${c.round}`}>
+                            <Link
+                              href={`/team/${c.owner}`}
+                              className="flex min-h-9 items-center justify-between gap-2 hover:text-ink"
+                            >
+                              <span className="font-medium">
+                                {c.season} R{c.round}
+                              </span>
+                              <span className="truncate text-muted">→ {byRoster.get(c.owner)?.name}</span>
                             </Link>
                           </li>
                         ))}

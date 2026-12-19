@@ -37,6 +37,12 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col">
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-paper focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
       <header className="border-b border-ink/90">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 pt-4 sm:px-6">
           <div className="smallcaps truncate text-muted">
@@ -44,7 +50,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <button
             onClick={signOut}
-            className="group flex min-w-0 items-center gap-2 rounded-full border border-rule bg-card py-1 pl-1 pr-3 text-xs transition hover:border-ink"
+            className="group relative flex min-w-0 items-center gap-2 rounded-full border border-rule bg-card py-1 pl-1 pr-3 text-xs transition before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:border-ink"
             aria-label={`Signed in as ${myTeam?.name ?? (me ? "my team" : "guest")}. Switch team`}
           >
             {myTeam ? <Avatar src={myTeam.avatar} name={myTeam.name} size={22} /> : <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-rule text-muted" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>}
@@ -72,7 +78,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="h-[4px] border-b border-ink/90" />
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-16 sm:pt-10">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-6 sm:px-6 sm:pb-16 sm:pt-10">{children}</main>
 
       {/* Phone tab bar */}
       <nav
