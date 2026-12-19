@@ -49,7 +49,58 @@ export default function PickBoard() {
         <span className="text-sm text-muted">{tradedCount} traded. Tap a gold pick to see its owner.</span>
       </div>
 
-      <Card className="mb-8 overflow-x-auto">
+      {/* Phones and tablets: one row per original team; traded picks are labeled chips so owners never hinge on recognizing an avatar */}
+      <Card className="mb-8 lg:hidden">
+        <ul className="divide-y divide-rule/70">
+          {teams.map((t) => {
+            const row = roundList.map((r) => cell(t.rosterId, r));
+            const traded = row.filter((c) => c.owner !== c.original);
+            const kept = row.filter((c) => c.owner === c.original).map((c) => `R${c.round}`);
+            return (
+              <li key={t.rosterId} className={`px-4 py-3 ${t.rosterId === me ? "bg-gold-soft/40" : ""}`}>
+                <Link href={`/team/${t.rosterId}`} className="flex min-h-11 items-center gap-2.5">
+                  <Avatar src={t.avatar} name={t.name} size={28} />
+                  <span className="font-semibold leading-tight">{t.name}</span>
+                  {t.rosterId === me && <span className="smallcaps rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper">You</span>}
+                </Link>
+                {traded.length > 0 && (
+                  <ul className="mt-1 flex flex-wrap gap-2">
+                    {traded.map((c) => {
+                      const owner = byRoster.get(c.owner);
+                      const mine = c.owner === me;
+                      return (
+                        <li key={c.round}>
+                          <Link
+                            href={`/team/${c.owner}`}
+                            className={`inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-sm ${
+                              mine ? "border-field bg-field text-paper" : "border-gold/60 bg-gold-soft"
+                            }`}
+                          >
+                            <span className="font-bold">R{c.round}</span>
+                            <span aria-hidden className={mine ? "text-paper/70" : "text-muted"}>→</span>
+                            <Avatar src={owner?.avatar ?? null} name={owner?.name ?? "?"} size={22} />
+                            <span className="font-semibold">{mine ? "You" : owner?.name}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <p className="mt-1.5 text-sm text-muted">
+                  {kept.length === roundList.length
+                    ? `Kept all ${roundList.length}.`
+                    : kept.length
+                      ? `Kept ${kept.join(", ")}.`
+                      : "Kept none of them."}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+
+      {/* Desktop: the full grid */}
+      <Card className="mb-8 hidden overflow-x-auto lg:block">
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-rule">
@@ -112,8 +163,8 @@ export default function PickBoard() {
         {totals.map(({ team, n }) => (
           <li key={team.rosterId} className="flex items-center gap-3">
             <Avatar src={team.avatar} name={team.name} size={24} />
-            <span className={`w-28 truncate text-sm sm:w-44 ${team.rosterId === me ? "font-bold" : "font-medium"}`}>{team.name}</span>
-            <span className="relative h-5 flex-1 overflow-hidden rounded-full bg-rule/50">
+            <span className={`min-w-0 flex-1 text-sm leading-tight sm:w-44 sm:flex-none sm:truncate ${team.rosterId === me ? "font-bold" : "font-medium"}`}>{team.name}</span>
+            <span className="relative h-5 w-28 shrink-0 overflow-hidden rounded-full bg-rule/50 sm:w-auto sm:flex-1">
               <span
                 className={`absolute inset-y-0 left-0 rounded-full ${n > baseline ? "bg-field" : n < baseline ? "bg-brick/80" : "bg-ink/40"}`}
                 style={{ width: `${(n / maxTotal) * 100}%` }}
