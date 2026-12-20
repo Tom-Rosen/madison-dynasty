@@ -43,3 +43,25 @@ test("the all-time team fills tight slots first and uses a player once", () => {
   const rows = allTimeTeam([season], "b", players);
   assert.deepEqual(rows.map((r) => [r.slot, r.id, r.pts, r.starts]), [["QB", "q2", 57, 3], ["SUPER_FLEX", "w2", 13, 3]]);
 });
+
+test("trade summary: no 'best trade' when every deal lost, and the sender is who sent the goods", async () => {
+  const { tradeSummary } = await import("./manager-profile.ts");
+  const tx = (id: string, roster_ids: number[]) => ({ transaction_id: id, type: "trade", status: "complete", created: 0, leg: 1, roster_ids, adds: null, drops: null, draft_picks: [], waiver_budget: [], settings: null }) as const;
+  const side = (rid: number, value: number, cost: number, by?: number) => ({ rid, value, cost, assets: by ? [{ kind: "faab", amount: 1, pts: 0, future: 0, by }] : [] });
+  const grades = new Map([
+    ["a", { sides: [side(1, 10, 60, 2)] }],
+    ["b", { sides: [side(1, 20, 30, 3)] }], // three-team deal: the goods came from team 3, not team 2 listed first
+  ]) as never;
+  const s = tradeSummary(1, [tx("a", [1, 2]), tx("b", [1, 2, 3])] as never, grades);
+  assert.equal(s.count, 2);
+  assert.equal(s.best, undefined);
+  assert.equal(s.worst?.net, -50);
+  const won = tradeSummary(1, [tx("b", [1, 2, 3])] as never, new Map([["b", { sides: [side(1, 50, 20, 3)] }]]) as never);
+  assert.deepEqual(won.best?.from, [3]);
+});
+
+test("longest held: earliest on the roster first, then by points", async () => {
+  const { longestHeld } = await import("./manager-profile.ts");
+  // q1 and w1 were both there from week 1 (q1 scored more); zz never played for this team
+  assert.deepEqual(longestHeld([season], 1, ["w1", "q1", "zz"]).map((x) => [x.id, x.since.week]), [["q1", 1], ["w1", 1]]);
+});

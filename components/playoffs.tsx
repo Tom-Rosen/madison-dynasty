@@ -60,13 +60,24 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
   const select = (p: Pick) => {
     const same = open?.kind === p.kind && open.m === p.m;
     setOpen(same ? undefined : p);
-    if (!same) requestAnimationFrame(() => document.getElementById("playoff-game")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    // Take keyboard and screen-reader focus to the box score it opened
+    if (!same)
+      requestAnimationFrame(() => {
+        document.getElementById("playoff-game")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        document.getElementById("playoff-game-title")?.focus({ preventScroll: true });
+      });
+  };
+  // Closing hands focus back to the game that opened it, instead of dropping it to the top of the page
+  const close = () => {
+    const from = open && `${open.kind}-${open.m}`;
+    setOpen(undefined);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-game="${from}"]`)?.focus());
   };
   const detail = (kind: Kind) => {
     const bracket = kind === "winners" ? playoffs.winners : playoffs.losers;
     const match = open?.kind === kind ? bracket.find((x) => x.m === open.m) : undefined;
     return match ? (
-      <GameDetail key={`${kind}-${match.m}`} kind={kind} match={match} bracket={bracket} playoffs={playoffs} byRoster={byRoster} teams={teams} onClose={() => setOpen(undefined)} />
+      <GameDetail key={`${kind}-${match.m}`} kind={kind} match={match} bracket={bracket} playoffs={playoffs} byRoster={byRoster} teams={teams} onClose={close} />
     ) : null;
   };
   return (
@@ -197,7 +208,7 @@ function StatusChip({ status, week }: { status: string; week: number }) {
     <span className={`smallcaps shrink-0 rounded-full px-2 py-0.5 ${status === "Live" ? "bg-brick text-white" : status === "Final" ? "bg-ink/80 text-paper" : "text-muted"}`}>
       {status === "Live" ? (
         <>
-          <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white align-middle" />
+          <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-white align-middle" />
           Live · wk {week}
         </>
       ) : (
@@ -257,6 +268,7 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
       type="button"
       aria-expanded={selected}
       aria-controls="playoff-game"
+      data-game={`${kind}-${match.m}`}
       aria-label={`${matchLabel(kind, match, last, teams)}: ${name(match.t1!)} vs ${name(match.t2!)}. Show box score`}
       onClick={() => onSelect({ kind, m: match.m })}
       className={`${shell} transition hover:-translate-y-0.5 hover:border-gold ${selected ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
@@ -292,10 +304,12 @@ function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }
   const status = done ? "Final" : live ? "Live" : `Week ${week}`;
 
   return (
-    <article id="playoff-game" className="animate-rise mt-5 scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
+    <article id="playoff-game" aria-labelledby="playoff-game-title" className="animate-rise mt-5 scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 className="font-display text-3xl font-black italic leading-none tracking-tight">{label}</h3>
+          <h3 id="playoff-game-title" tabIndex={-1} className="scroll-mt-6 font-display text-3xl font-black italic leading-none tracking-tight">
+            {label}
+          </h3>
           <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
             Week {week} <StatusChip status={status} week={week} />
           </p>
@@ -339,6 +353,10 @@ function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }
         </div>
         <p className="mt-3 text-xs text-muted">NFL stats from Sleeper for week {week}{live ? ", updating every 10 minutes while the games are on" : ""}.</p>
       </section>
+      {/* The panel is long on a phone: a way out at the bottom too */}
+      <button type="button" onClick={onClose} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rule px-4 text-sm font-semibold hover:border-ink">
+        <span aria-hidden>‹</span> Back to the bracket
+      </button>
     </article>
   );
 }
@@ -369,7 +387,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
   let tone: "alive" | "toilet" | "done" = path.kind === "winners" ? "alive" : "toilet";
   let headline: string;
   let detail: string;
-  let score: { mine?: number; theirs?: number; opp?: number | null } | undefined;
+  let score: { mine?: number; theirs?: number; opp?: number | null; week: number } | undefined;
 
   if (path.state === "done") {
     tone = path.place === 1 ? "alive" : "done";
@@ -387,7 +405,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
     const opp = opponentOf(path);
     const week = path.state === "playing" ? playoffs.week : path.week;
     if (path.state === "playing") {
-      score = { mine: pointsFor(playoffs, me, week), theirs: pointsFor(playoffs, opp.id, week), opp: opp.id };
+      score = { mine: pointsFor(playoffs, me, week), theirs: pointsFor(playoffs, opp.id, week), opp: opp.id, week };
       headline = `${label}: you vs ${mid(opp.text)}`;
     } else {
       const hadBye = path.kind === "winners" && !bracket.some((m) => m.r === 1 && (m.t1 === me || m.t2 === me));
@@ -433,6 +451,18 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
           <span className="text-xl text-paper/70">to</span>
           <span className="text-paper/85">{score.theirs != null ? fmtPts(score.theirs) : "–"}</span>
         </div>
+      )}
+      {score && score.mine != null && (
+        // Says the numbers are moving, and which way
+        <p className="relative mt-1.5 flex items-center gap-2 text-sm font-semibold text-paper/90">
+          <span aria-hidden className="h-2 w-2 rounded-full bg-paper motion-safe:animate-pulse" />
+          Live · Week {score.week}
+          {score.theirs != null && score.mine !== score.theirs && (
+            <span className="font-normal">
+              · {score.mine > score.theirs ? "up" : "down"} {fmtPts(Math.abs(score.mine - score.theirs))}
+            </span>
+          )}
+        </p>
       )}
       <p className="relative mt-3 text-paper/90">{detail}</p>
       {score?.opp != null && (

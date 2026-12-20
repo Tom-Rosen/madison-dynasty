@@ -55,7 +55,7 @@ export function AllTimeStandings() {
           <thead>
             <tr className="smallcaps border-b border-rule text-muted">
               <th scope="col" aria-sort={sorter.ariaSort("rank")} className="w-8 py-2 pl-3 text-left font-normal sm:w-10 sm:pl-4">
-                <SortButton s={sorter} col="rank" first="asc">#</SortButton>
+                <SortButton s={sorter} col="rank" first="asc"><span aria-hidden>#</span><span className="sr-only">Rank</span></SortButton>
               </th>
               <th scope="col" aria-sort={sorter.ariaSort("name")} className="py-2 text-left font-normal">
                 <SortButton s={sorter} col="name" first="asc">Manager</SortButton>

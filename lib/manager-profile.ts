@@ -1,8 +1,9 @@
 // A manager's full file for Meet the Managers: the numbers, how the weeks go, the all-time team and a written brief.
 // Pure (no React, no fetch) so it runs under `node --test`.
-import { ordinal } from "./format.ts";
-import type { Players } from "./sleeper";
-import { allPlay, eligible, managerCareer, regularSeason, seasonGames, series, seriesFrom, type Game, type SeasonInput } from "./stats.ts";
+import { ordinal, seeded, wl } from "./format.ts";
+import type { TradeGrade } from "./moves.ts";
+import type { Players, Transaction } from "./sleeper";
+import { eligible, luck as luckOf, managerCareer, playerPoints, runs, seasonGames, series, seriesFrom, type Game, type SeasonInput } from "./stats.ts";
 
 export const CLOSE = 10; // a one-score game
 export const BLOWOUT = 40;
@@ -35,18 +36,9 @@ export function managerProfile(seasons: SeasonInput[], owner: string, players: P
   const current = [...(seasons[0]?.owner.values() ?? [])];
   const ppgRank = 1 + current.filter((o) => o !== owner && ppgOf(o) > career.ppg).length;
 
-  // Longest runs; a tie ends one
-  let run = { won: true, len: 0 };
-  let best = { win: undefined as { len: number; to: Game } | undefined, loss: undefined as { len: number; to: Game } | undefined };
-  for (const x of mine) {
-    if (x.me === x.opp) run = { won: true, len: 0 };
-    else {
-      const won = x.me > x.opp;
-      run = run.won === won && run.len ? { won, len: run.len + 1 } : { won, len: 1 };
-      const key = won ? "win" : "loss";
-      if (run.len >= (best[key]?.len ?? 0)) best = { ...best, [key]: { len: run.len, to: x.g } };
-    }
-  }
+  // Longest runs each way (a tie ends one); equal runs go to the most recent
+  const all = runs(mine.map((x) => ({ g: x.g, diff: x.me - x.opp })));
+  const longest = (won: boolean) => all.filter((r) => r.won === won).reduce<(typeof all)[number] | undefined>((b, r) => (r.len >= (b?.len ?? 0) ? r : b), undefined);
 
   // Rivals: the best and worst series with at least 2 meetings
   const rivals = series(games)
@@ -59,17 +51,8 @@ export function managerProfile(seasons: SeasonInput[], owner: string, players: P
   const owns = [...rivals].filter((r) => r.w > r.l).sort((a, b) => b.w - b.l - (a.w - a.l) || b.n - a.n)[0];
   const ownedBy = [...rivals].filter((r) => r.l > r.w).sort((a, b) => b.l - b.w - (a.l - a.w) || b.n - a.n)[0];
 
-  // Schedule luck: real regular-season wins minus what the all-play record says an average schedule would give
-  let luck = 0;
-  for (const s of seasons) {
-    const rid = [...s.owner].find(([, o]) => o === owner)?.[0];
-    if (rid == null) continue;
-    const ap = allPlay(s).get(rid);
-    const reg = regularSeason(s).get(rid);
-    if (!ap || !reg) continue;
-    const played = reg.w + reg.l + reg.t;
-    luck += reg.w - (ap.w / Math.max(1, ap.w + ap.l + ap.t)) * played;
-  }
+  // Schedule luck, summed over every season they played
+  const luck = career.years.reduce((sum, y) => sum + (luckOf(seasons.find((s) => s.season === y.season)!).get(y.rid)?.luck ?? 0), 0);
 
   return {
     career,
@@ -81,12 +64,58 @@ export function managerProfile(seasons: SeasonInput[], owner: string, players: P
     playoffs: { ...tally(playoffs), ppg: avg(playoffs.map((x) => x.me)), regPpg: avg(regular.map((x) => x.me)) },
     close: tally(mine.filter((x) => x.margin < CLOSE)),
     blowouts: tally(mine.filter((x) => x.margin >= BLOWOUT)),
-    streaks: best,
+    streaks: { win: longest(true), loss: longest(false) },
     owns,
     ownedBy,
     luck,
     allTime: allTimeTeam(seasons, owner, players),
   };
+}
+
+/**
+ * This season's trading and waiver habits for one team: how many trades and with whom, the best and worst by
+ * grade (value received minus value sent, each only when it really was a win or a loss), and pickups.
+ */
+export function tradeSummary(rid: number, txs: Transaction[], grades?: Map<string, TradeGrade>) {
+  const trades = txs.filter((t) => t.type === "trade" && t.roster_ids.includes(rid));
+  const partners = new Map<number, number>();
+  for (const t of trades) for (const r of t.roster_ids) if (r !== rid) partners.set(r, (partners.get(r) ?? 0) + 1);
+  const graded = trades
+    .flatMap((t) => {
+      const side = grades?.get(t.transaction_id)?.sides.find((s) => s.rid === rid);
+      if (!side) return [];
+      // Who sent what this team got; in a three-team deal that isn't simply "the other team"
+      const senders = [...new Set(side.assets.map((a) => a.by).filter((b): b is number => b != null && b !== rid))];
+      return [{ t, side, net: side.value - side.cost, from: senders.length ? senders : t.roster_ids.filter((r) => r !== rid) }];
+    })
+    .sort((a, b) => b.net - a.net);
+  const best = graded[0], worst = graded[graded.length - 1];
+  return {
+    count: trades.length,
+    partners,
+    topPartner: [...partners].sort((a, b) => b[1] - a[1])[0],
+    best: best && best.net > 0 ? best : undefined,
+    worst: worst && worst.net < 0 ? worst : undefined,
+    adds: txs.filter((t) => (t.type === "waiver" || t.type === "free_agent") && Object.values(t.adds ?? {}).includes(rid)).length,
+  };
+}
+
+/** The players on `roster` who have been with this team longest: first seen in its lineup data, earliest first, then by points. */
+export function longestHeld(seasons: SeasonInput[], rid: number, roster: string[], n = 3) {
+  const first = new Map<string, { season: string; week: number }>();
+  const owner = seasons[0]?.owner.get(rid);
+  for (const s of [...seasons].sort((a, b) => Number(a.season) - Number(b.season))) {
+    const r = [...s.owner].find(([, o]) => o === owner)?.[0];
+    for (const [week, list] of [...s.weeks].sort((a, b) => a[0] - b[0]))
+      for (const id of list.find((m) => m.roster_id === r)?.players ?? []) if (!first.has(id)) first.set(id, { season: s.season, week });
+  }
+  const pts = playerPoints(seasons);
+  const at = (id: string) => first.get(id)!;
+  return roster
+    .filter((id) => first.has(id))
+    .sort((a, b) => Number(at(a).season) - Number(at(b).season) || at(a).week - at(b).week || (pts.get(b) ?? 0) - (pts.get(a) ?? 0))
+    .slice(0, n)
+    .map((id) => ({ id, since: at(id) }));
 }
 
 export type AllTimeRow = { slot: string; id: string; pos: string; season: string; pts: number; starts: number };
@@ -124,8 +153,6 @@ export function allTimeTeam(seasons: SeasonInput[], owner: string, players: Play
   return out.filter((x): x is AllTimeRow => !!x);
 }
 
-const pick = <T,>(xs: T[], seed: string) => xs[[...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % xs.length];
-const rec = (r: WL) => `${r.w}–${r.l}${r.t ? `–${r.t}` : ""}`;
 const PLACE = (p: number, teams: number) => (p === 1 ? "champion" : p === 2 ? "runner-up" : p === teams ? "dead last" : `${ordinal(p)}`);
 
 /**
@@ -139,7 +166,7 @@ export function autoBrief(p: Profile, name: string, who: (owner: string) => stri
 
   if (c.titles.length) out.push(`${c.titles.length > 1 ? `${c.titles.length}-time` : `The ${c.titles[0]}`} champion${c.titles.length > 1 ? ` (${c.titles.join(", ")})` : ""}, and the league will hear about it.`);
   else if (p.podiums.length) out.push(`${p.podiums.map((y) => `${PLACE(y.place!, y.teams)} in ${y.season}`).join(", ").replace(/^./, (x) => x.toUpperCase())}. Close enough to see the trophy, not close enough to touch it.`);
-  else if (done.length && !c.lasts.length) out.push(pick([`Still hunting for a first trip to the podium.`, `No hardware yet. The cabinet is dusted and waiting.`], owner));
+  else if (done.length && !c.lasts.length) out.push(seeded([`Still hunting for a first trip to the podium.`, `No hardware yet. The cabinet is dusted and waiting.`], owner));
   if (c.lasts.length) out.push(`Finished dead last in ${c.lasts.join(" and ")}, which nobody has forgotten.`);
 
   const top = p.ppgRank <= 3, bottom = p.ppgRank > p.managers - 3;
@@ -151,10 +178,10 @@ export function autoBrief(p: Profile, name: string, who: (owner: string) => stri
   const closeN = p.close.w + p.close.l;
   if (closeN >= 3) {
     const tilt = (p.close.w - p.close.l) / closeN;
-    extras.push([Math.abs(tilt) * closeN, tilt > 0 ? `Ice in the veins: ${rec(p.close)} in games decided by under ${CLOSE}.` : tilt < 0 ? `Can't buy a close one: ${rec(p.close)} in games decided by under ${CLOSE}.` : `Dead even, ${rec(p.close)}, in games decided by under ${CLOSE}.`]);
+    extras.push([Math.abs(tilt) * closeN, tilt > 0 ? `Ice in the veins: ${wl(p.close)} in games decided by under ${CLOSE}.` : tilt < 0 ? `Can't buy a close one: ${wl(p.close)} in games decided by under ${CLOSE}.` : `Dead even, ${wl(p.close)}, in games decided by under ${CLOSE}.`]);
   }
-  if (p.owns && p.owns.w - p.owns.l >= 2) extras.push([p.owns.w - p.owns.l, `Has ${who(p.owns.owner)}'s number, ${rec(p.owns)}.`]);
-  if (p.ownedBy && p.ownedBy.l - p.ownedBy.w >= 2) extras.push([p.ownedBy.l - p.ownedBy.w, `Cannot solve ${who(p.ownedBy.owner)}: ${rec({ w: p.ownedBy.w, l: p.ownedBy.l, t: p.ownedBy.t })}.`]);
+  if (p.owns && p.owns.w - p.owns.l >= 2) extras.push([p.owns.w - p.owns.l, `Has ${who(p.owns.owner)}'s number, ${wl(p.owns)}.`]);
+  if (p.ownedBy && p.ownedBy.l - p.ownedBy.w >= 2) extras.push([p.ownedBy.l - p.ownedBy.w, `Cannot solve ${who(p.ownedBy.owner)}: ${wl({ w: p.ownedBy.w, l: p.ownedBy.l, t: p.ownedBy.t })}.`]);
   if (Math.abs(p.luck) >= 1)
     extras.push([Math.abs(p.luck) * 1.5, p.luck > 0 ? `The schedule has been kind: about ${p.luck.toFixed(1)} more wins than the points deserved.` : `The schedule has been cruel: about ${(-p.luck).toFixed(1)} fewer wins than the points deserved.`]);
   out.push(...extras.sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, s]) => s));

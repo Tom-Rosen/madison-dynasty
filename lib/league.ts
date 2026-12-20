@@ -4,8 +4,10 @@ import { buildPickTable, futureSeasons } from "./picks";
 import { useIdentity } from "@/components/identity";
 import { powerRatings, type SeasonInput } from "./stats";
 import { LEAGUE_ID } from "./config";
+import { wl } from "./format";
+import { managerFor } from "./managers";
 import { form, gradePickup, gradeTrade, ledger, pickValues, type TradeGrade } from "./moves";
-import { avatarUrl, useDraft, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster, type Transaction } from "./sleeper";
+import { avatarUrl, useDraft, useLeague, usePlayers, useRosters, useSeasons, useTradedPicks, useUsers, type Roster, type Transaction, type User } from "./sleeper";
 
 export type Team = {
   rosterId: number;
@@ -25,6 +27,12 @@ export type Team = {
 const pts = (whole = 0, dec = 0) => whole + dec / 100;
 
 /** Rosters joined with their owners, sorted by standings (wins, then points for). */
+/** A team's name: the one its manager set, else "Team Jake" from the manager list, else the Sleeper username. */
+export const teamName = (u: Pick<User, "display_name" | "metadata">) => {
+  const known = managerFor(u.display_name);
+  return u.metadata?.team_name?.trim() || (known ? `Team ${known.name}` : u.display_name);
+};
+
 export function useTeams() {
   const league = useLeague();
   const users = useUsers();
@@ -39,7 +47,7 @@ export function useTeams() {
         const s = r.settings;
         return {
           rosterId: r.roster_id,
-          name: u?.metadata?.team_name?.trim() || u?.display_name || `Team ${r.roster_id}`,
+          name: u ? teamName(u) : `Team ${r.roster_id}`,
           owner: u?.display_name ?? "Open slot",
           avatar: avatarUrl(u?.metadata?.avatar || u?.avatar),
           wins: s.wins,
@@ -105,7 +113,7 @@ export function useHistory() {
     // Current team names win; managers who left keep the name from their latest season.
     const managers = new Map<string, Manager>();
     for (const { users } of [...raw.data].reverse())
-      for (const u of users) managers.set(u.user_id, { name: u.metadata?.team_name?.trim() || u.display_name, avatar: avatarUrl(u.metadata?.avatar || u.avatar) });
+      for (const u of users) managers.set(u.user_id, { name: teamName(u), avatar: avatarUrl(u.metadata?.avatar || u.avatar) });
     for (const t of teams ?? []) if (t.roster.owner_id) managers.set(t.roster.owner_id, { name: t.name, avatar: t.avatar, rosterId: t.rosterId });
     return { seasons, managers };
   }, [raw.data, teams]);
@@ -120,12 +128,15 @@ export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, ""
 
 export { fmtMargin, fmtPts, fmtSigned, inSentence } from "./format";
 
-export const record = (t: Pick<Team, "wins" | "losses" | "ties">) =>
-  `${t.wins}–${t.losses}${t.ties ? `–${t.ties}` : ""}`;
+export const record = (t: Pick<Team, "wins" | "losses" | "ties">) => wl({ w: t.wins, l: t.losses, t: t.ties });
 
 export { ordinal } from "./format";
 
 export type Pickup = ReturnType<typeof gradePickup>;
+
+// The last grading and the raw Sleeper data it came from. Every page that asks shares it, since grading is the
+// heaviest work on the site and each page's own useMemo would redo it.
+let lastGrades: { deps: unknown[]; value: { trades: Map<string, TradeGrade>; pickups: Map<string, Pickup> } } | undefined;
 
 /** Grades for every move this season, once the season's matchups (and its rookie draft, for pick values) are in. */
 export function useGrades(txs?: Transaction[]) {
@@ -136,6 +147,8 @@ export function useGrades(txs?: Transaction[]) {
   return useMemo(() => {
     const season = seasons?.find((s) => s.leagueId === LEAGUE_ID);
     if (!txs || !season || !players || !draftReady || !byRoster.size) return undefined;
+    const deps = [txs, season.weeks, players, draftQ.data, byRoster.values().next().value?.roster];
+    if (lastGrades && deps.every((x, i) => x === lastGrades!.deps[i])) return lastGrades.value;
     const led = ledger(season.weeks, { slots: season.slots, players });
     const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
     const previous = seasons!.find((s) => Number(s.season) === Number(season.season) - 1);
@@ -156,7 +169,8 @@ export function useGrades(txs?: Transaction[]) {
     for (const t of txs)
       if (t.type === "trade") trades.set(t.transaction_id, gradeTrade(t, led, draft, dyn));
       else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
-    return { trades, pickups };
+    lastGrades = { deps, value: { trades, pickups } };
+    return lastGrades.value;
   }, [txs, seasons, players, draftQ.data, draftReady, byRoster]);
 }
 export type Grades = NonNullable<ReturnType<typeof useGrades>>;

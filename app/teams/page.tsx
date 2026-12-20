@@ -7,7 +7,7 @@ import { record, useTeams, type Team } from "@/lib/league";
 import { managerFor } from "@/lib/managers";
 import { TeamView } from "../team/[id]/team-view";
 
-/** Every team in standings order; tap one to open its roster, picks and manager file. Yours starts open. */
+/** Every team in standings order; tap one to open its roster, picks and career. Yours starts open. */
 export default function Teams() {
   const { me } = useIdentity();
   const { teams, error, isLoading } = useTeams();
@@ -25,7 +25,7 @@ export default function Teams() {
 
   return (
     <>
-      <PageHeader title="Teams">Every roster in the league, in standings order. Open one to see its lineup, bench, picks and manager file.</PageHeader>
+      <PageHeader title="Teams">Every roster in the league, in standings order. Open one to see its lineup, bench, picks and career.</PageHeader>
 
       <ul className="border-t border-ink/80">
         {teams.map((t) => (

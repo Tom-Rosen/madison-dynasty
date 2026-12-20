@@ -12,6 +12,7 @@ export default function PickBoard() {
   const { seasons, rounds, cells, error: pickErr } = usePickTable();
   const history = useHistory();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [view, setView] = useState<"original" | "owner">("original");
   const sorter = useSort<string>("rank", "asc"); // "rank" (standings), "team", or "r<round>"
 
   if (error || pickErr) return <ErrorCard error={error || pickErr} />;
@@ -43,24 +44,32 @@ export default function PickBoard() {
     .map((t) => ({ team: t, n: cells.filter((c) => c.owner === t.rosterId).length }))
     .sort((a, b) => b.n - a.n || a.team.name.localeCompare(b.team.name));
   const maxTotal = Math.max(...totals.map((t) => t.n), 1);
+  const mineFirst = [...teams].sort((a, b) => Number(b.rosterId === me) - Number(a.rosterId === me) || a.rank - b.rank);
   const baseline = seasons.length * rounds;
 
   return (
     <>
       <PageHeader title="Pick Board">
         Who owns every rookie pick for the next {seasons.length} drafts. Gold picks have changed hands. Follow them to find
-        out who’s rebuilding and who’s pretending not to.
+        out who’s rebuilding and who’s pretending not to. Earlier years grade drafts already made.
       </PageHeader>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {selector}
-        <span className="text-sm text-muted">{tradedCount} traded. Tap a gold pick to see its owner.</span>
+        <span className="text-sm text-muted">{tradedCount} traded. Tap a gold pick to open its owner’s team.</span>
       </div>
+      <Segmented
+        label="Group picks by"
+        value={view}
+        onChange={setView}
+        options={[["original", "Original team"], ["owner", "Who owns them"]]}
+        className="mb-4 lg:hidden"
+      />
 
       {/* Phones and tablets: one row per original team; traded picks are labeled chips so owners never hinge on recognizing an avatar */}
-      <Card className="mb-8 lg:hidden">
+      <Card className={`mb-8 lg:hidden ${view === "owner" ? "hidden" : ""}`}>
         <ul className="divide-y divide-rule/70">
-          {teams.map((t) => {
+          {mineFirst.map((t) => {
             const row = roundList.map((r) => cell(t.rosterId, r));
             const traded = row.filter((c) => c.owner !== c.original);
             const kept = row.filter((c) => c.owner === c.original).map((c) => `R${c.round}`);
@@ -106,6 +115,42 @@ export default function PickBoard() {
           })}
         </ul>
       </Card>
+
+      {/* Phones, by owner: everything each team holds this draft, the answer to "what can they offer?" */}
+      {view === "owner" && (
+        <Card className="mb-8 lg:hidden">
+          <ul className="divide-y divide-rule/70">
+            {mineFirst.map((t) => {
+              const held = cells.filter((c) => c.season === season && c.owner === t.rosterId).sort((a, b) => a.round - b.round || a.original - b.original);
+              return (
+                <li key={t.rosterId} className={`px-4 py-3 ${t.rosterId === me ? "bg-gold-soft/40" : ""}`}>
+                  <Link href={`/team/${t.rosterId}`} className="flex min-h-11 items-center gap-2.5">
+                    <Avatar src={t.avatar} name={t.name} size={28} />
+                    <span className="font-semibold leading-tight">{t.name}</span>
+                    {t.rosterId === me && <span className="smallcaps rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper">You</span>}
+                    <span className="ml-auto text-sm text-muted">{held.length} {held.length === 1 ? "pick" : "picks"}</span>
+                  </Link>
+                  {held.length ? (
+                    <ul className="mt-1 flex flex-wrap gap-2">
+                      {held.map((c) => {
+                        const from = c.original !== t.rosterId ? byRoster.get(c.original) : undefined;
+                        return (
+                          <li key={`${c.round}-${c.original}`} className={`rounded-full border px-3 py-1.5 text-sm ${from ? "border-gold/60 bg-gold-soft" : "border-rule bg-paper"}`}>
+                            <span className="font-bold">R{c.round}</span>
+                            {from && <span className="text-muted"> from {from.name}</span>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-1.5 text-sm text-muted">No picks in this draft. Sold for parts.</p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       {/* Desktop: the full grid */}
       <Card className="mb-8 hidden overflow-x-auto lg:block">

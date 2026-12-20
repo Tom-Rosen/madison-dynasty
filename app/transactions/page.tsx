@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, SectionTitle, Segmented, TeamLogo } from "@/components/ui";
 import { fmtPts, fmtSigned, inSentence, useGrades, useTeams, type Grades, type Pickup, type Team } from "@/lib/league";
@@ -15,16 +15,30 @@ export default function Transactions() {
   const { data: players } = usePlayers();
   const { data: txs, error } = useTransactions();
   const grades = useGrades(txs);
+  const name = (rid: number) => inSentence(byRoster.get(rid)?.name ?? "Somebody");
   const [tab, setTab] = useState<"trades" | "moves">("trades");
-  const [onlyMine, setOnlyMine] = useState(false);
+  // One team's moves, linkable as ?team=N (read after mount: a static export has no query string at build time)
+  const [team, setTeam] = useState<number | null>(null);
+  useEffect(() => {
+    const n = Number(new URLSearchParams(location.search).get("team"));
+    if (n) setTeam(n);
+  }, []);
+  const pickTeam = (v: string) => {
+    const n = v ? Number(v) : null;
+    setTeam(n);
+    const url = new URL(location.href);
+    if (n) url.searchParams.set("team", String(n));
+    else url.searchParams.delete("team");
+    history.replaceState(history.state, "", url);
+  };
 
   if (error || teamErr) return <ErrorCard error={error || teamErr} />;
 
-  const filtered = (txs ?? []).filter((t) => !onlyMine || (me != null && t.roster_ids.includes(me)));
+  const filtered = (txs ?? []).filter((t) => team == null || t.roster_ids.includes(team));
+  const who = team == null ? undefined : team === me ? "you" : name(team);
   const trades = filtered.filter((t) => t.type === "trade");
   const moves = filtered.filter((t) => t.type !== "trade");
   const list = tab === "trades" ? trades : moves;
-  const name = (rid: number) => inSentence(byRoster.get(rid)?.name ?? "Somebody");
 
   return (
     <>
@@ -34,12 +48,25 @@ export default function Transactions() {
 
       <div className="sticky top-0 z-10 -mx-4 mb-5 flex flex-wrap items-center gap-2 bg-paper/90 px-4 py-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:backdrop-blur-none">
         <Segmented label="Show" value={tab} onChange={setTab} options={[["trades", `Trades · ${trades.length}`], ["moves", `Waivers & FA · ${moves.length}`]] as const} />
-        {me != null && (
-          <label className="ml-auto flex min-h-11 cursor-pointer items-center gap-2 text-sm text-muted">
-            <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} className="h-4 w-4 accent-brick" />
-            Only my team
-          </label>
-        )}
+        <label className="ml-auto flex min-h-11 items-center gap-2 text-sm text-muted">
+          <span className="sr-only sm:not-sr-only">Team</span>
+          <select
+            value={team ?? ""}
+            onChange={(e) => pickTeam(e.target.value)}
+            className="min-h-11 max-w-[11rem] truncate rounded-full border border-rule bg-card px-3 text-sm font-semibold text-ink"
+          >
+            <option value="">All teams</option>
+            {me != null && <option value={me}>Your team</option>}
+            {[...byRoster.values()]
+              .filter((t) => t.rosterId !== me)
+              .sort((a, b) => a.name.localeCompare(b.name))
+              .map((t) => (
+                <option key={t.rosterId} value={t.rosterId}>
+                  {t.name}
+                </option>
+              ))}
+          </select>
+        </label>
       </div>
 
       {txs && byRoster.size > 0 &&
@@ -57,15 +84,19 @@ export default function Transactions() {
       ) : list.length === 0 ? (
         <Card className="p-8 text-center text-muted">
           {tab === "trades"
-            ? onlyMine
+            ? who === "you"
               ? "You haven’t made a single trade this season. Bold strategy, standing perfectly still."
-              : "No trades yet. Ten managers, zero courage."
-            : onlyMine
+              : who
+                ? `${who.replace(/^./, (c) => c.toUpperCase())} hasn’t made a trade this season.`
+                : "No trades yet. Ten managers, zero courage."
+            : who === "you"
               ? "No waiver or free-agent moves from you yet. Fully committed to this roster, apparently."
-              : "No waiver or free-agent moves yet."}
+              : who
+                ? `No waiver or free-agent moves from ${who} yet.`
+                : "No waiver or free-agent moves yet."}
         </Card>
       ) : tab === "trades" ? (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {list.map((t, i) => (
             <TradeCard key={t.transaction_id} t={t} byRoster={byRoster} players={players} me={me} delay={Math.min(i, 8) * 40} grade={grades?.trades.get(t.transaction_id)} name={name} />
           ))}
@@ -88,18 +119,11 @@ const TONE: Record<Tier["tone"], string> = {
 };
 const TONE_TEXT: Record<Tier["tone"], string> = { win: "text-field", even: "text-gold-ink", loss: "text-brick" };
 
-/** Decorative emoji with its own gap (some fonts render it with no side bearing). */
-const Emoji = ({ children }: { children: ReactNode }) => (
-  <span aria-hidden className="mr-1.5 inline-block not-italic">
-    {children}
-  </span>
-);
-
 function GradeBox({ tier, size = "lg" }: { tier: Tier; size?: "lg" | "sm" }) {
   const box = size === "lg" ? "h-12 w-12 text-2xl" : "h-9 w-9 text-lg";
   return (
-    <span className={`inline-grid shrink-0 place-items-center rounded-xl font-display font-bold ${box} ${TONE[tier.tone]}`} aria-label={tier.grade ? `Grade ${tier.grade}` : tier.label}>
-      {tier.grade || tier.emoji}
+    <span className={`inline-grid shrink-0 place-items-center rounded-xl font-display font-bold ${box} ${TONE[tier.tone]}`} aria-label={`Grade ${tier.grade}`}>
+      {tier.grade}
     </span>
   );
 }
@@ -108,13 +132,14 @@ function GradeBox({ tier, size = "lg" }: { tier: Tier; size?: "lg" | "sm" }) {
 const PHONE_ROWS = 5;
 
 /** A ranked list of teams with one stat each, for the summaries above each tab. */
-function Leaderboard({ title, aside, rows, byRoster, me, children }: {
+function Leaderboard({ title, aside, rows, byRoster, me, summary, children }: {
   title: string;
   aside: string;
+  summary: string;
   rows: { rid: number; value: ReactNode; note: string }[];
   byRoster: Map<number, Team>;
   me: number | null;
-  children: ReactNode;
+  children?: ReactNode; // the full method, folded away
 }) {
   const [all, setAll] = useState(false);
   return (
@@ -149,7 +174,16 @@ function Leaderboard({ title, aside, rows, byRoster, me, children }: {
           {all ? "Show top five" : `Show all ${rows.length} teams`}
         </button>
       )}
-      <p className="mt-3 max-w-prose text-xs text-muted">{children}</p>
+      <p className="mt-3 max-w-prose text-xs text-muted">{summary}</p>
+      {children && (
+        <details className="group mt-1 max-w-prose text-xs text-muted">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 font-semibold text-ink [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="transition group-open:rotate-90">›</span>
+            How grades work
+          </summary>
+          <p className="pb-1 text-pretty">{children}</p>
+        </details>
+      )}
     </Card>
   );
 }
@@ -177,8 +211,15 @@ function TradeMarket({ txs, grades, byRoster, me }: { txs: Transaction[]; grades
     }));
   if (!rows.length) return null;
   return (
-    <Leaderboard title="Trade market" aside="dynasty value gained from trades" rows={rows} byRoster={byRoster} me={me}>
-      Graded on dynasty value. Now: lineup points each player added since the deal, meaning how much his team’s best lineup would have dropped
+    <Leaderboard
+      title="Trade market"
+      aside="dynasty value gained from trades"
+      rows={rows}
+      byRoster={byRoster}
+      me={me}
+      summary="Graded on what each side got against what it gave: lineup points added now, plus what it should add over the next three seasons."
+    >
+      Now: lineup points each player added since the deal, meaning how much his team’s best lineup would have dropped
       without him that week (only while he’s on the team that got him). Ahead: what he should add over the next three seasons, from his points
       per game, age and NFL situation (team, injury, depth chart). Each team is judged on what it got versus what it gave, through its own eyes:
       contenders count this season more and later seasons less, weaker teams the reverse, so both sides can win. Picks already used count the player taken; future picks count what this year’s rookies from that round are worth, with rookies valued at least as solid starters for a
@@ -205,10 +246,14 @@ function WaiverWire({ txs, grades, byRoster, me }: { txs: Transaction[]; grades:
     .map(([rid, r]) => ({ rid, value: fmtPts(r.pts), note: `${r.adds} adds · $${r.faab} FAAB${r.gems ? ` · ${r.gems} gem${r.gems === 1 ? "" : "s"}` : ""}` }));
   if (!rows.length) return null;
   return (
-    <Leaderboard title="Waiver wire" aside="lineup points from pickups" rows={rows} byRoster={byRoster} me={me}>
-      A pickup is graded on the points it put in that team’s starting lineup. Never started but still on the roster is a stash; never started and
-      already cut is churn.
-    </Leaderboard>
+    <Leaderboard
+      title="Waiver wire"
+      aside="lineup points from pickups"
+      rows={rows}
+      byRoster={byRoster}
+      me={me}
+      summary="A pickup is graded on the points it put in that team’s starting lineup. Never started but still on the roster is a stash; never started and already cut is churn."
+    />
   );
 }
 
@@ -221,40 +266,61 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
   grade?: TradeGrade;
   name: (rid: number) => string;
 }) {
-  const lineEmoji = grade && (grade.key === "early" ? "⏳" : grade.key === "winwin" ? "🎉" : grade.winner?.tier?.emoji ?? "🤝");
+  // Each side's assets, before grades load too (the same list with zero points from an empty ledger)
+  const sides = t.roster_ids.map((rid) => {
+    const graded = grade?.sides.find((s) => s.rid === rid);
+    return { rid, graded, assets: (graded ?? gradeTrade(t, new Map()).sides.find((x) => x.rid === rid))?.assets ?? [] };
+  });
+  const assetName = (a: Asset) =>
+    a.kind === "player" ? players?.[a.id]?.n ?? "a player" : a.kind === "pick" ? `${a.season} R${a.round}` : `$${a.amount} FAAB`;
+  const gist = (assets: Asset[]) =>
+    assets.length ? `${assets.slice(0, 2).map(assetName).join(", ")}${assets.length > 2 ? ` +${assets.length - 2}` : ""}` : "nothing";
   return (
     <div className="animate-rise" style={{ animationDelay: `${delay}ms` }}>
-      <Card className="overflow-hidden">
-        <div className="flex items-center justify-between border-b border-rule bg-paper/60 px-4 py-2 sm:px-5">
-          <span className="smallcaps text-brick">Trade</span>
-          <span className="text-xs text-muted">{date(t.created)} · Week {t.leg}</span>
-        </div>
-        <div className={`grid grid-cols-1 divide-y divide-rule sm:divide-x sm:divide-y-0 [&>*]:min-w-0 ${t.roster_ids.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-          {t.roster_ids.map((rid) => {
+      {/* Collapsed to who got what and the grades; tap for every asset, its value and the verdict */}
+      <details className="group overflow-hidden rounded-2xl border border-rule bg-card">
+        <summary className="block cursor-pointer list-none px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center justify-between gap-2 text-xs text-muted">
+            <span>
+              <span className="smallcaps text-brick">Trade</span> · {date(t.created)} · Week {t.leg}
+            </span>
+            <span aria-hidden className="text-base leading-none transition group-open:rotate-90">›</span>
+          </span>
+          <span className="mt-2 block space-y-2">
+            {sides.map(({ rid, graded, assets }) => {
+              const team = byRoster.get(rid);
+              return (
+                <span key={rid} className={`flex items-center gap-2.5 ${rid === me ? "-mx-2 rounded-lg bg-gold-soft/60 px-2 py-1" : ""}`}>
+                  <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={26} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold leading-tight">{team?.name}</span>
+                    <span className="block truncate text-xs text-muted">gets {gist(assets)}</span>
+                  </span>
+                  {graded?.tier && <GradeBox tier={graded.tier} size="sm" />}
+                </span>
+              );
+            })}
+          </span>
+          {grade && <span className="mt-2 block font-display text-sm italic leading-snug text-ink/80">{tradeLine(grade, t.transaction_id, name)}</span>}
+        </summary>
+        <div className={`grid grid-cols-1 divide-y divide-rule border-t border-rule sm:divide-x sm:divide-y-0 [&>*]:min-w-0 ${t.roster_ids.length > 2 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {sides.map(({ rid, graded: side, assets }) => {
             const team = byRoster.get(rid);
-            const side = grade?.sides.find((s) => s.rid === rid);
-            // Before grades load, the same asset list with zero points (an empty ledger)
-            const assets = (side ?? gradeTrade(t, new Map()).sides.find((x) => x.rid === rid))?.assets ?? [];
             return (
               <div key={rid} className={`p-4 sm:p-5 ${rid === me ? "bg-gold-soft/50" : ""}`}>
-                <div className="flex items-center gap-2.5">
-                  <Link href={`/team/${rid}`} className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={30} />
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold leading-tight">{team?.name}</span>
-                      <span className="smallcaps text-muted">receives</span>
-                    </span>
-                  </Link>
-                  {side?.tier && <GradeBox tier={side.tier} />}
-                </div>
+                <Link href={`/team/${rid}`} className="flex min-h-11 min-w-0 items-center gap-2.5">
+                  <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={30} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold leading-tight">{team?.name}</span>
+                    <span className="smallcaps text-muted">receives</span>
+                  </span>
+                </Link>
                 {side && (
-                  <p className={`mt-2 text-sm font-semibold ${side.tier ? TONE_TEXT[side.tier.tone] : "text-muted"}`}>
-                    <Emoji>{side.tier?.emoji ?? "⏳"}</Emoji>
+                  <p className={`mt-1 text-sm font-semibold ${side.tier ? TONE_TEXT[side.tier.tone] : "text-muted"}`}>
                     {side.tier?.label ?? "Too early to tell"}
-                    <span className="font-normal text-muted">
-                      {" "}
-                      · +{fmtPts(side.pts)} to the lineup{side.future >= 1 && ` + ${fmtPts(side.future)} ahead`}
-                      {side.z >= 0.5 ? " · contender: this season counts more" : side.z <= -0.5 ? " · building: later seasons count more" : ""}
+                    <span className="block font-normal text-muted">
+                      Now +{fmtPts(side.pts)} · Next 3 seasons +{fmtPts(side.future)}
+                      {side.z >= 0.5 ? " · judged as a contender" : side.z <= -0.5 ? " · judged as rebuilding" : ""}
                     </span>
                   </p>
                 )}
@@ -268,13 +334,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
             );
           })}
         </div>
-        {grade && (
-          <p className="border-t border-rule bg-paper/60 px-4 py-3 font-display text-base italic leading-snug sm:px-5">
-            <Emoji>{lineEmoji}</Emoji>
-            {tradeLine(grade, t.transaction_id, name)}
-          </p>
-        )}
-      </Card>
+      </details>
     </div>
   );
 }
@@ -365,7 +425,6 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
         </ul>
         {tier && (
           <p className={`mt-1.5 text-xs font-semibold ${TONE_TEXT[tier.tone]}`}>
-            <Emoji>{tier.emoji}</Emoji>
             {tier.label}
             {grade.starts > 0 && (
               <span className="font-normal text-muted">
@@ -376,7 +435,6 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
         )}
         {grade?.regrets.map((r) => (
           <p key={r.id} className="mt-1 text-xs text-brick">
-            <Emoji>😬</Emoji>
             Dropped {players?.[r.id]?.n ?? "a player"}, who’s scored {fmtPts(r.pts)} since, now for {name(r.rid)}.
           </p>
         ))}

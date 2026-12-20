@@ -205,7 +205,8 @@ export function SortButton<K extends string>({
     <button
       type="button"
       onClick={() => s.toggle(col, first)}
-      className={`${stacked ? "flex w-full flex-col justify-end" : "-my-3 inline-flex uppercase tracking-[inherit]"} min-h-11 items-center gap-1 transition hover:text-ink ${active ? "text-ink" : ""} ${className}`}
+      // The after: layer is the tap target: at least 44px wide, centered, without widening narrow columns like "#"
+      className={`${stacked ? "flex w-full flex-col justify-end" : "-my-3 inline-flex uppercase tracking-[inherit]"} relative min-h-11 items-center gap-1 transition after:absolute after:inset-y-0 after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2 hover:text-ink ${active ? "text-ink" : ""} ${className}`}
     >
       {children}
       {/* Phones are tight: only show the arrow once someone has picked a sort. */}

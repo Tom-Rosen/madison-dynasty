@@ -160,6 +160,6 @@ test("contender sends youth to a rebuilder for a vet who carries its lineup: bot
   assert.equal(gradeTrade(t, led, undefined, { players, form }).key, "fair"); // two average teams: an even swap
   const g = gradeTrade(t, led, undefined, { players, form, contend: new Map([[1, 1.5], [2, -1.5]]) });
   assert.equal(g.key, "winwin");
-  assert.ok(g.sides.every((s) => s.ratio > 1 && s.tier?.label === "Got what they needed"));
+  assert.ok(g.sides.every((s) => s.ratio > 1 && s.tier?.grade === "B+" && s.tier.tone === "win"));
   assert.match(tradeLine(g, "t9", (r) => `Team ${r}`), /Team|both|Everybody|dynasty/);
 });

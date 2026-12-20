@@ -2,7 +2,8 @@
 // Points actually scored this season come from the weekly matchups; dynasty value adds what a player should
 // score over the next few seasons, from his scoring rate, age and NFL situation (outlook).
 import type { DraftPick, Matchup, Players, Transaction } from "./sleeper";
-import { optimalPoints } from "./stats.ts";
+import { seeded } from "./format.ts";
+import { gradeDraft, optimalPoints, playerPoints, type SeasonInput } from "./stats.ts";
 
 /**
  * One rostered week of one player: whose roster he was on, what he scored, whether he started, and his lineup
@@ -141,29 +142,32 @@ export function pickValues(picks: DraftPick[], led: Ledger, perRound: number, dy
   });
 }
 
-export type Tier = { grade: string; label: string; emoji: string; tone: "win" | "even" | "loss" };
+export type Tier = { grade: string; label: string; tone: "win" | "even" | "loss" };
 
 // Trade tiers by "value ratio": what a side got divided by the average side's haul (1 = even; in a 2-team deal 1.6 ≈ an 80/20 split).
 const TRADE_TIERS: [number, Tier][] = [
-  [1.6, { grade: "A+", label: "Highway robbery", emoji: "🚨", tone: "win" }],
-  [1.3, { grade: "A", label: "Steal", emoji: "🥷", tone: "win" }],
-  [1.12, { grade: "B+", label: "Won it", emoji: "✅", tone: "win" }],
-  [0.88, { grade: "B", label: "Fair deal", emoji: "🤝", tone: "even" }],
-  [0.7, { grade: "C", label: "Slight L", emoji: "😬", tone: "loss" }],
-  [0.4, { grade: "D", label: "Got took", emoji: "🫠", tone: "loss" }],
-  [-Infinity, { grade: "F", label: "Fleeced", emoji: "🐑", tone: "loss" }],
+  [1.6, { grade: "A+", label: "Highway robbery", tone: "win" }],
+  [1.3, { grade: "A", label: "Steal", tone: "win" }],
+  [1.12, { grade: "B+", label: "Won it", tone: "win" }],
+  [0.88, { grade: "B", label: "Fair deal", tone: "even" }],
+  [0.7, { grade: "C", label: "Slight L", tone: "loss" }],
+  [0.4, { grade: "D", label: "Got took", tone: "loss" }],
+  [-Infinity, { grade: "F", label: "Fleeced", tone: "loss" }],
 ];
-// Without tilt the sides' ratios mirror around 1, so every side above this means each got what its timeline needed.
+// Without tilt the sides' ratios mirror around 1, so every side above this means each got what its timeline needed:
+// each is graded a win (B+), and the trade line tells the win-win story.
 const WINWIN = 1.04;
-const NEEDED: Tier = { grade: "B+", label: "Got what they needed", emoji: "🎯", tone: "win" };
+const NEEDED = TRADE_TIERS[2][1];
 /** Under this much combined value nothing in the deal matters enough to judge. */
 export const TRADE_MIN_PTS = 40;
 
 // pts: lineup points added for the new team since the trade (lift). future: outlook (an estimate for unused picks).
-export type Asset =
+// by: the team that sent it (matters in three-team deals).
+export type Asset = (
   | { kind: "player"; id: string; pts: number; future: number; starts: number }
   | { kind: "pick"; season: string; round: number; from: number; pts: number; future: number; player?: string; estimate: boolean }
-  | { kind: "faab"; amount: number; pts: 0; future: 0 };
+  | { kind: "faab"; amount: number; pts: 0; future: 0 }
+) & { by?: number };
 /**
  * pts and future: what the side received, through its own eyes. value: those combined (pts scaled by its contender
  * tilt). cost: what it sent away, through the same eyes. ratio: 2·value / (value + cost), so 1 is even and, with no
@@ -217,7 +221,7 @@ export function gradeTrade(t: Transaction, led: Ledger, draft?: DraftInfo, dyn?:
     );
   }
   for (const w of t.waiver_budget) moved.push({ a: { kind: "faab", amount: w.amount, pts: 0, future: 0 }, to: w.receiver, by: w.sender, holder: w.receiver });
-  for (const m of moved) m.a.future = futureFor(m, lens(m.to).fade);
+  for (const m of moved) Object.assign(m.a, { future: futureFor(m, lens(m.to).fade), by: m.by });
 
   const sides = t.roster_ids.map((rid) => {
     const got = moved.filter((m) => m.to === rid);
@@ -319,24 +323,23 @@ const STORY_LINES: Record<Story, string[]> = {
 /** A one-liner for the trade, picked from its tier (and story) by transaction ID so it doesn't change between visits. */
 export function tradeLine(g: TradeGrade, id: string, name: (rid: number) => string) {
   const list = [...LINES[g.key], ...(g.story ? STORY_LINES[g.story] : [])];
-  const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
   // {Y}/{O} lines only make sense with an age gap; skip them otherwise
   const usable = list.filter((l) => (g.young && g.old) || !/\{[YO]\}/.test(l));
   const fill: [string, TradeSide | undefined][] = [["{W}", g.winner], ["{L}", g.loser], ["{Y}", g.young], ["{O}", g.old], ["{A}", g.sides[0]], ["{B}", g.sides[1]]];
-  return fill.reduce((line, [k, side]) => line.replaceAll(k, side ? name(side.rid) : ""), usable[hash % usable.length]);
+  return fill.reduce((line, [k, side]) => line.replaceAll(k, side ? name(side.rid) : ""), seeded(usable, id));
 }
 
 // Pickup tiers by points the player has put in that team's starting lineup since the move.
 const PICKUP_TIERS: [number, Tier][] = [
-  [100, { grade: "A+", label: "League winner", emoji: "🏆", tone: "win" }],
-  [50, { grade: "A", label: "Waiver gem", emoji: "💎", tone: "win" }],
-  [25, { grade: "B", label: "Solid add", emoji: "👍", tone: "win" }],
-  [10, { grade: "C", label: "Spot starter", emoji: "🩹", tone: "even" }],
-  [-Infinity, { grade: "D", label: "Cameo", emoji: "🎬", tone: "loss" }], // started, but barely helped (or a defense went negative)
+  [100, { grade: "A+", label: "League winner", tone: "win" }],
+  [50, { grade: "A", label: "Waiver gem", tone: "win" }],
+  [25, { grade: "B", label: "Solid add", tone: "win" }],
+  [10, { grade: "C", label: "Spot starter", tone: "even" }],
+  [-Infinity, { grade: "D", label: "Cameo", tone: "loss" }], // started, but barely helped (or a defense went negative)
 ];
-const STASHED: Tier = { grade: "", label: "Stashed", emoji: "📦", tone: "even" };
-const FRESH: Tier = { grade: "", label: "Fresh off the wire", emoji: "🆕", tone: "even" };
-const CHURN: Tier = { grade: "F", label: "Churn", emoji: "🌀", tone: "loss" };
+const STASHED: Tier = { grade: "", label: "Stashed", tone: "even" };
+const FRESH: Tier = { grade: "", label: "Fresh off the wire", tone: "even" };
+const CHURN: Tier = { grade: "F", label: "Churn", tone: "loss" };
 /** A dropped player has to score this much for someone else before the drop counts as a regret. */
 export const REGRET_PTS = 40;
 
@@ -366,4 +369,19 @@ export function gradePickup(t: Transaction, led: Ledger, lastWeek: number, roste
     return pts >= REGRET_PTS ? [{ id, pts, rid: since[since.length - 1].rid }] : [];
   });
   return { rid, started, starts, tier, regrets };
+}
+
+/**
+ * A rookie draft graded by slot within position (see gradeDraft): points scored since the draft plus dynasty
+ * outlook. One place, so the draft review and the manager files always agree.
+ */
+export function gradeRookies(picks: DraftPick[], draftSeason: string, seasons: SeasonInput[], players: Players) {
+  const since = seasons.filter((s) => Number(s.season) >= Number(draftSeason));
+  const [latest, prior] = [...since].sort((a, b) => Number(b.season) - Number(a.season));
+  const rate: Form = latest ? form(latest.weeks, prior?.weeks) : new Map();
+  return gradeDraft(
+    picks.map((p) => ({ pick_no: p.pick_no, round: p.round, roster_id: p.roster_id, player_id: p.player_id, pos: p.metadata.position || players[p.player_id]?.p || "?" })),
+    playerPoints(since),
+    new Map(picks.map((p) => [p.player_id, outlook(p.player_id, players, rate)]))
+  );
 }

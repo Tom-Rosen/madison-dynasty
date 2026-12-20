@@ -134,6 +134,36 @@ export function allPlay(s: SeasonInput, upTo = s.lastWeek) {
   return rec;
 }
 
+/**
+ * Schedule luck per team: real regular-season wins minus what its scores would earn against an average schedule
+ * (its all-play win rate times games played). Ties count as half a win on both sides.
+ */
+export function luck(s: SeasonInput, upTo = s.lastWeek) {
+  const reg = regularSeason({ ...s, lastWeek: Math.min(upTo, s.lastWeek) });
+  const field = allPlay(s, upTo);
+  return new Map(
+    [...reg].map(([rid, r]) => {
+      const ap = field.get(rid) ?? { w: 0, l: 0, t: 0 };
+      const games = r.w + r.l + r.t;
+      const pct = (ap.w + ap.t / 2) / (ap.w + ap.l + ap.t || 1);
+      return [rid, { r, games, pct, fair: pct * games, luck: r.w + r.t / 2 - pct * games }];
+    })
+  );
+}
+
+export type Run<G> = { won: boolean; len: number; from: G; to: G };
+/** Every run of wins or of losses in `xs` (oldest first; diff = my points minus theirs). A tie ends a run. */
+export function runs<G>(xs: { g: G; diff: number }[]): Run<G>[] {
+  const out: Run<G>[] = [];
+  let cur: Run<G> | undefined;
+  for (const { g, diff } of xs) {
+    if (diff === 0) cur = undefined;
+    else if (cur && cur.won === diff > 0) Object.assign(cur, { len: cur.len + 1, to: g });
+    else out.push((cur = { won: diff > 0, len: 1, from: g, to: g }));
+  }
+  return out;
+}
+
 const GRADES: [number, string][] = [[1.25, "A+"], [0.75, "A"], [0.4, "A-"], [0.15, "B+"], [-0.15, "B"], [-0.4, "B-"], [-0.75, "C+"], [-1.25, "C"], [-Infinity, "D"]];
 
 /**
@@ -198,20 +228,10 @@ export function recordBook(seasons: SeasonInput[], players: Players, n = 3) {
   const top = <T,>(xs: T[], score: (x: T) => number) => [...xs].sort((a, b) => score(b) - score(a)).slice(0, n);
 
   // Streaks run across seasons; a tie ends one.
-  type Run = { owner: string; won: boolean; len: number; from: Game; to: Game };
-  const runs: Run[] = [];
-  const open = new Map<string, Run>();
-  for (const { g, me, opp } of sides) {
-    const run = open.get(me.owner);
-    const won = me.pts > opp.pts;
-    if (me.pts === opp.pts) open.delete(me.owner);
-    else if (run && run.won === won) Object.assign(run, { len: run.len + 1, to: g });
-    else {
-      const fresh = { owner: me.owner, won, len: 1, from: g, to: g };
-      runs.push(fresh);
-      open.set(me.owner, fresh);
-    }
-  }
+  const owners = [...new Set(sides.map((x) => x.me.owner))];
+  const allRuns = owners.flatMap((owner) =>
+    runs(sides.filter((x) => x.me.owner === owner).map((x) => ({ g: x.g, diff: x.me.pts - x.opp.pts }))).map((r) => ({ owner, ...r }))
+  ).sort((a, b) => chrono(a.from, b.from)); // equal streaks list oldest first, as before
 
   const seasonTotals = seasons
     .filter((s) => s.lastWeek >= s.playoffStart - 1)
@@ -238,8 +258,8 @@ export function recordBook(seasons: SeasonInput[], players: Players, n = 3) {
     lowWin: top(sides.filter((x) => x.me.pts > x.opp.pts), (x) => -x.me.pts),
     blowout: top(games, margin),
     closest: top(games, (g) => -margin(g)),
-    winStreak: top(runs.filter((r) => r.won), (r) => r.len),
-    loseStreak: top(runs.filter((r) => !r.won), (r) => r.len),
+    winStreak: top(allRuns.filter((r) => r.won), (r) => r.len),
+    loseStreak: top(allRuns.filter((r) => !r.won), (r) => r.len),
     mostSeason: top(seasonTotals, (r) => r.pf),
     fewestSeason: top(seasonTotals, (r) => -r.pf),
     playerBests,
@@ -270,7 +290,7 @@ export function managerCareer(seasons: SeasonInput[], owner: string) {
       const rid = [...s.owner].find(([, o]) => o === owner)?.[0];
       if (rid == null) return undefined;
       const reg = regularSeason(s).get(rid);
-      return { season: s.season, rid, teams: s.owner.size, reg, place: finalPlaces(s).get(rid), complete: s.winners.some((m) => m.p === 1 && m.w) };
+      return { season: s.season, rid, teams: s.owner.size, reg, place: finalPlaces(s).get(rid) };
     })
     .filter((y) => !!y)
     .sort((a, b) => Number(a.season) - Number(b.season));
@@ -296,14 +316,8 @@ export function seriesFrom(p: Pair, me: string) {
     const [mine, theirs] = g.a.owner === me ? [g.a, g.b] : [g.b, g.a];
     return { g, me: mine.pts, opp: theirs.pts, diff: mine.pts - theirs.pts };
   });
-  let run: { won: boolean; len: number; from: Game; to: Game } | undefined;
-  let cur: typeof run;
-  for (const x of games) {
-    if (x.diff === 0) cur = undefined;
-    else if (cur && cur.won === x.diff > 0) cur = { ...cur, len: cur.len + 1, to: x.g };
-    else cur = { won: x.diff > 0, len: 1, from: x.g, to: x.g };
-    if (cur && cur.len >= (run?.len ?? 0)) run = cur; // ties go to the most recent run
-  }
+  // The longest run either way; ties go to the most recent run
+  const run = runs(games).reduce<Run<Game> | undefined>((best, r) => (r.len >= (best?.len ?? 0) ? r : best), undefined);
   const byDiff = [...games].sort((a, b) => b.diff - a.diff);
   return {
     games,

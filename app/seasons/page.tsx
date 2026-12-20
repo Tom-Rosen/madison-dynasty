@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, Segmented, SortButton, TeamLogo, useSort } from "@/components/ui";
 import { fmtMargin, fmtPts, inSentence, useHistory } from "@/lib/league";
 import type { Players } from "@/lib/sleeper";
-import { allPlay, finalPlaces, margin, powerRatings, regularSeason, weekReport, type Game, type SeasonInput } from "@/lib/stats";
+import { allPlay, finalPlaces, luck as luckOf, margin, powerRatings, weekReport, type Game, type SeasonInput } from "@/lib/stats";
 import { DraftBoard } from "./draft-tab";
 import { SeasonStandings } from "./standings-tab";
 
@@ -182,13 +182,13 @@ function PowerRankings({ season, week }: { season: SeasonInput; week: number }) 
   const now = powerRatings(season, through);
   const before = through > 1 ? powerRatings(season, through - 1) : undefined;
   const fieldRec = allPlay(season, through);
-  const actual = regularSeason({ ...season, lastWeek: through });
+  const lucky = luckOf(season, through);
   const prevRank = new Map(before?.rows.map((r, i) => [r.rid, i + 1]));
   const rows = now.rows.map((r, i) => {
     const f = fieldRec.get(r.rid) ?? { w: 0, l: 0, t: 0 };
     const games = f.w + f.l + f.t;
     const fieldPct = games ? (f.w + f.t / 2) / games : 0;
-    const luck = (actual.get(r.rid)?.w ?? 0) - fieldPct * through;
+    const luck = lucky.get(r.rid)?.luck ?? 0;
     const move = prevRank.has(r.rid) ? prevRank.get(r.rid)! - (i + 1) : 0;
     return { ...r, rank: i + 1, f, fieldPct, luck, move, name: who(season.owner.get(r.rid) ?? "").name.toLowerCase() };
   });
@@ -206,7 +206,7 @@ function PowerRankings({ season, week }: { season: SeasonInput; week: number }) 
         <table className="w-full text-sm">
           <thead>
             <tr className="smallcaps border-b border-rule text-left text-muted">
-              <th scope="col" aria-sort={sorter.ariaSort("rank")} className="w-10 py-2 pl-4 font-normal"><SortButton s={sorter} col="rank" first="asc">#</SortButton></th>
+              <th scope="col" aria-sort={sorter.ariaSort("rank")} className="w-10 py-2 pl-4 font-normal"><SortButton s={sorter} col="rank" first="asc"><span aria-hidden>#</span><span className="sr-only">Rank</span></SortButton></th>
               <th scope="col" aria-sort={sorter.ariaSort("team")} className="py-2 font-normal"><SortButton s={sorter} col="team" first="asc">Team</SortButton></th>
               <th scope="col" aria-sort={sorter.ariaSort("rating")} className="py-2 pr-2 text-right font-normal"><SortButton s={sorter} col="rating">Rating</SortButton></th>
               <th scope="col" aria-sort={sorter.ariaSort("field")} className="hidden py-2 pr-2 text-right font-normal sm:table-cell"><SortButton s={sorter} col="field">vs field</SortButton></th>

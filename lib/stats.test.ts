@@ -115,3 +115,26 @@ test("draft grades compare each pick with the same slot at its position", () => 
   assert.deepEqual(teams.map((t) => [t.rid, t.poe]), [[2, 200], [1, -200]]);
   assert.ok(teams[0].grade < teams[1].grade, "the team that found the better QB grades higher");
 });
+
+test("luck counts a tie as half a win on both sides", async () => {
+  const { luck } = await import("./stats.ts");
+  // Team 1: beats 2 (100–90), ties 3 (80–80). All-play: week 1 beats 2,3,4 (3–0); week 2 beats 4, ties 3, loses to 2 (1–1–1)
+  const s = season([
+    [m(1, 1, 100), m(2, 1, 90), m(3, 2, 95), m(4, 2, 60)],
+    [m(1, 1, 80), m(3, 1, 80), m(2, 2, 85), m(4, 2, 70)],
+  ]);
+  const x = luck(s).get(1)!;
+  assert.equal(x.games, 2);
+  assert.equal(x.pct, 4.5 / 6); // (4 wins + half of 1 tie) / 6
+  assert.ok(Math.abs(x.luck - (1.5 - 1.5)) < 1e-9); // 1 win + half a tie, against 0.75 × 2 games
+});
+
+test("runs: a tie ends a run, and each run knows its first and last game", async () => {
+  const { runs } = await import("./stats.ts");
+  const r = runs([1, 2, 0, -1, -1, 3].map((diff, g) => ({ g, diff })));
+  assert.deepEqual(r, [
+    { won: true, len: 2, from: 0, to: 1 },
+    { won: false, len: 2, from: 3, to: 4 },
+    { won: true, len: 1, from: 5, to: 5 },
+  ]);
+});

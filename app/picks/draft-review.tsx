@@ -3,9 +3,9 @@ import { useState } from "react";
 import { Card, ErrorCard, Loading, ManagerTag, PosChip, SectionTitle, SortButton, TeamLogo, useSort } from "@/components/ui";
 import { POSITIONS as POS_ORDER, pickLabel } from "@/lib/format";
 import { fmtPts, fmtSigned, inSentence, useHistory, useTeams } from "@/lib/league";
-import { form, outlook } from "@/lib/moves";
+import { gradeRookies } from "@/lib/moves";
 import { useDraft, type Players } from "@/lib/sleeper";
-import { gradeDraft, playerPoints, type SeasonInput } from "@/lib/stats";
+import type { SeasonInput } from "@/lib/stats";
 
 const LIST_PREVIEW = 30;
 
@@ -53,14 +53,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
   const since = seasons.filter((s) => Number(s.season) >= Number(season.season));
   const years = since.map((s) => s.season).sort();
   const yearText = years.length > 1 ? `${years[0]}–${years[years.length - 1]}` : years[0];
-  const posOf = (id: string, meta: string) => meta || players[id]?.p || "?";
-  const [latest, prior] = [...since].sort((a, b) => Number(b.season) - Number(a.season));
-  const rate = form(latest.weeks, prior?.weeks);
-  const { rows, teams } = gradeDraft(
-    picks.map((p) => ({ pick_no: p.pick_no, round: p.round, roster_id: p.roster_id, player_id: p.player_id, pos: posOf(p.player_id, p.metadata.position) })),
-    playerPoints(since),
-    new Map(picks.map((p) => [p.player_id, outlook(p.player_id, players, rate)]))
-  );
+  const { rows, teams } = gradeRookies(picks, season.season, seasons, players);
   const meta = new Map(picks.map((p) => [p.pick_no, p]));
   const nameOf = (pickNo: number, id: string) => {
     const m = meta.get(pickNo)?.metadata;

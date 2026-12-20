@@ -32,7 +32,7 @@ export default function News() {
   const table = (
       <Card className="overflow-hidden">
         <div className="grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule px-4 py-2.5 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6">
-          <span className="smallcaps text-muted"><SortButton s={sorter} col="rank" first="asc">#</SortButton></span>
+          <span className="smallcaps text-muted"><SortButton s={sorter} col="rank" first="asc"><span aria-hidden>#</span><span className="sr-only">Rank</span></SortButton></span>
           <span className="smallcaps text-muted"><SortButton s={sorter} col="team" first="asc">Team</SortButton></span>
           <span className="smallcaps text-right text-muted">
             <SortButton s={sorter} col="wl">W–L</SortButton>

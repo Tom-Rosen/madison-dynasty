@@ -8,6 +8,12 @@ export const ordinal = (n: number) => {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 };
 
+/** A record like "9–5", or "9–5–1" with ties. */
+export const wl = (r: { w: number; l: number; t: number }) => `${r.w}–${r.l}${r.t ? `–${r.t}` : ""}`;
+
+/** Picks from `xs` by hashing `seed`, so the same seed (a trade, a season, a manager) always gets the same line. */
+export const seeded = <T,>(xs: T[], seed: string) => xs[[...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % xs.length];
+
 /** Round.pick label like "3.06", counting picks within the round. */
 export const pickLabel = (round: number, pickNo: number, perRound: number) => `${round}.${String(((pickNo - 1) % perRound) + 1).padStart(2, "0")}`;
 

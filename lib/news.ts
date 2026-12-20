@@ -1,7 +1,7 @@
 // Headlines for the News tab, written straight from league data. Pure (no React, no fetch) so it runs under `node --test`.
 import { fmtMargin, fmtPts, inSentence, ordinal } from "./format.ts";
 import { tradeLine, type TradeGrade } from "./moves.ts";
-import { allPlay, margin, regularSeason, seasonGames, weekReport, type Game, type SeasonInput } from "./stats.ts";
+import { luck as luckOf, margin, runs, seasonGames, weekReport, type Game, type SeasonInput } from "./stats.ts";
 import type { Players, Transaction } from "./sleeper";
 
 export type Headline = { key: string; tag: string; title: string; body: string; href?: string };
@@ -19,18 +19,15 @@ const winner = (g: Game) => (g.a.pts >= g.b.pts ? [g.a, g.b] : [g.b, g.a]);
 
 /** The current run of wins or losses for every team this season, a tie ending it. */
 export function streaks(season: SeasonInput) {
-  const runs = new Map<number, { won: boolean; len: number }>();
-  for (const g of seasonGames(season).sort((x, y) => x.week - y.week))
-    for (const [me, opp] of [[g.a, g.b], [g.b, g.a]]) {
-      if (me.pts === opp.pts) {
-        runs.delete(me.rid);
-        continue;
-      }
-      const won = me.pts > opp.pts;
-      const run = runs.get(me.rid);
-      runs.set(me.rid, run && run.won === won ? { won, len: run.len + 1 } : { won, len: 1 });
-    }
-  return runs;
+  const games = seasonGames(season).sort((x, y) => x.week - y.week);
+  const out = new Map<number, { won: boolean; len: number }>();
+  for (const rid of season.owner.keys()) {
+    const mine = games.flatMap((g) => (g.a.rid === rid ? [{ g, diff: g.a.pts - g.b.pts }] : g.b.rid === rid ? [{ g, diff: g.b.pts - g.a.pts }] : []));
+    const last = runs(mine).at(-1);
+    // Only a run still going counts: one that a tie or the latest game ended isn't current
+    if (last && last.to === mine.at(-1)?.g) out.set(rid, { won: last.won, len: last.len });
+  }
+  return out;
 }
 
 /**
@@ -90,18 +87,12 @@ export function headlines(season: SeasonInput, all: SeasonInput[], players: Play
       tag: "Streaks",
       title: hot ? `${N(hot[0])} has won ${hot[1].len} straight` : `${N(cold![0])} can’t buy a win`,
       body: hot ? (coldLine ? `At the other end, ${coldLine}` : "Nobody else is on a run worth mentioning.") : coldLine!,
+      href: `/team/${(hot ?? cold)![0]}/`,
     });
   }
 
   // Luck: real wins minus the wins a team's scores earn against the whole league every week (all-play)
-  const reg = regularSeason(season);
-  const field = allPlay(season);
-  const luck = [...reg].map(([rid, r]) => {
-    const ap = field.get(rid) ?? { w: 0, l: 0, t: 0 };
-    const games = r.w + r.l + r.t;
-    const fair = ((ap.w + ap.t / 2) / (ap.w + ap.l + ap.t || 1)) * games;
-    return { rid, r, luck: r.w + r.t / 2 - fair, fair, games };
-  });
+  const luck = [...luckOf(season)].map(([rid, x]) => ({ rid, ...x }));
   if (luck.length && luck[0].games >= 3) {
     luck.sort((a, b) => b.luck - a.luck);
     const [lucky, cursed] = [luck[0], luck[luck.length - 1]];

@@ -81,7 +81,10 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <span>@{team.owner}</span>
               <span aria-hidden>·</span>
-              <span className="font-semibold text-brick">{ordinal(team.rank)} place</span>
+              <span className="font-semibold text-brick">
+                {/* Once the regular season is over, rank is a playoff seed, not a finish */}
+                {ordinal(team.rank)} {Number(league.settings.last_scored_leg ?? 0) >= Number(league.settings.playoff_week_start ?? 15) - 1 ? "seed" : "place"}
+              </span>
               {isMine && <span className="smallcaps rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper">Your team</span>}
             </div>
           </div>
@@ -111,6 +114,9 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
           <span>
             <span className="font-semibold text-ink">{r.players?.length ?? 0}</span> total
           </span>
+          <Link href={`/transactions?team=${rosterId}`} className="-my-3 ml-auto inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-2">
+            Trades and pickups
+          </Link>
         </div>
       </header>
 
@@ -175,11 +181,6 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
             )}
           </Card>
         </div>
-        {team.roster.owner_id && (
-          <div className="lg:col-start-2 lg:row-start-2">
-            <ManagerFile ownerId={team.roster.owner_id} />
-          </div>
-        )}
 
         <div className="space-y-6 lg:col-start-1 lg:row-span-5 lg:row-start-1">
           <Card className="p-4 sm:p-6">
@@ -251,6 +252,12 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
             )}
           </Card>
         </div>
+        {/* Last on phones: the roster and picks are what trade research comes for */}
+        {team.roster.owner_id && (
+          <div className="lg:col-start-2">
+            <ManagerFile ownerId={team.roster.owner_id} />
+          </div>
+        )}
       </div>
     </>
   );

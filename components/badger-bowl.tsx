@@ -1,6 +1,7 @@
 "use client";
 import { useId } from "react";
 import { bowlStory, roman, statLine, type Bowl, type BowlSide } from "@/lib/badger-bowl";
+import { ordinal, wl } from "@/lib/format";
 import { fmtPts, type Manager } from "@/lib/league";
 import { useWeekStats, type Players, type WeekStat } from "@/lib/sleeper";
 import { ManagerTag, PosChip, TeamLogo } from "./ui";
@@ -70,8 +71,7 @@ export function BowlRecap({ bowl, n, who, players, id }: { bowl: Bowl; n: number
             <div className="min-w-0 flex-1">
               <ManagerTag m={who(s.rid)} size={32} className="text-base font-semibold" />
               <div className="mt-0.5 pl-10 text-xs text-muted">
-                {ordinalSeed(s.seed)} seed · {s.rec.w}–{s.rec.l}
-                {s.rec.t ? `–${s.rec.t}` : ""}
+                {ordinal(s.seed)} seed · {wl(s.rec)}
                 {i === 0 && <span className="font-semibold text-gold-ink"> · Champion</span>}
               </div>
             </div>
@@ -159,4 +159,3 @@ export function Lineup({ side, m, mvp, name, players, stats, live = false }: { s
 }
 
 const SLOT: Record<string, string> = { SUPER_FLEX: "SF", FLEX: "FLX", REC_FLEX: "RFX", WRRB_FLEX: "W/R", DEF: "DEF" };
-const ordinalSeed = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;

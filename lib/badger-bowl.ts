@@ -1,6 +1,7 @@
 // The Badger Bowl: the league's championship game, numbered from the first season on Sleeper.
 // Pure (no React, no fetch) so it runs under `node --test`.
 import { roundWeek } from "./bracket.ts";
+import { ordinal, seeded, wl } from "./format.ts";
 import { eligible, regularSeason, weekGames, type SeasonInput } from "./stats.ts";
 import type { Matchup, Players } from "./sleeper";
 
@@ -80,10 +81,7 @@ export function roman(n: number) {
   return out;
 }
 
-const pick = <T,>(xs: T[], seed: string) => xs[[...seed].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % xs.length];
 const f1 = (n: number) => n.toFixed(1);
-const rec = (r: BowlSide["rec"]) => `${r.w}–${r.l}${r.t ? `–${r.t}` : ""}`;
-const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
 
 /**
  * A short write-up of the game in the league's voice, built only from the box score: the matchup, the season series,
@@ -101,16 +99,16 @@ export function bowlStory(b: Bowl, number: number, team: (rid: number) => string
         ? ` ${L} had won ${b.meetings.length === 1 ? "their regular-season meeting" : `all ${b.meetings.length} regular-season meetings`}, which made this one sting.`
         : " They split their regular-season meetings, so this was the rubber match."
     : "";
-  const intro = `${title} put the ${ord(b.winner.seed)} seed, ${W} (${rec(b.winner.rec)}), against the ${ord(b.loser.seed)} seed, ${L} (${rec(b.loser.rec)}).${series}`;
+  const intro = `${title} put the ${ordinal(b.winner.seed)} seed, ${W} (${wl(b.winner.rec)}), against the ${ordinal(b.loser.seed)} seed, ${L} (${wl(b.loser.rec)}).${series}`;
 
   const score = `${f1(b.winner.pts)}–${f1(b.loser.pts)}`;
   const gap = f1(Number(f1(b.winner.pts)) - Number(f1(b.loser.pts))); // from the scores as shown, so the numbers add up
   const result =
     b.margin < 5
-      ? pick([`It came down to the wire: ${W} won ${score}.`, `A nail-biter. ${W} survived ${score}, and nobody's blood pressure has recovered.`], b.season)
+      ? seeded([`It came down to the wire: ${W} won ${score}.`, `A nail-biter. ${W} survived ${score}, and nobody's blood pressure has recovered.`], b.season)
       : b.margin < 20
-        ? pick([`${W} took it ${score}, close enough to argue about but not close enough to change.`, `${W} won ${score}. Never a blowout, never really in doubt.`], b.season)
-        : pick([`It wasn't close. ${W} won ${score}, a ${gap}-point statement.`, `${W} rolled, ${score}. ${L} was out of it by Sunday dinner.`], b.season);
+        ? seeded([`${W} took it ${score}, close enough to argue about but not close enough to change.`, `${W} won ${score}. Never a blowout, never really in doubt.`], b.season)
+        : seeded([`It wasn't close. ${W} won ${score}, a ${gap}-point statement.`, `${W} rolled, ${score}. ${L} was out of it by Sunday dinner.`], b.season);
   const underdog = upset ? ` The lower seed took the trophy, so the regular season meant exactly nothing.` : "";
 
   const share = b.winner.pts ? Math.round((b.mvp.pts / b.winner.pts) * 100) : 0;

@@ -147,11 +147,21 @@ export function useSeasons() {
   );
   const done = chain.data?.filter((l) => l.status === "complete");
   const live = chain.data?.filter((l) => l.status !== "complete");
-  const past = useSWR(done ? ["seasons-done", ...done.map((l) => l.league_id)] : null, () => Promise.all(done!.map(fetchSeason)), {
-    revalidateIfStale: false,
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-  });
+  const past = useSWR(
+    done ? ["seasons-done", ...done.map((l) => l.league_id)] : null,
+    async () => {
+      // The daily build saves finished seasons to one file; anything it lacks (or has short) comes from Sleeper
+      type Saved = Omit<SeasonData, "league" | "weeks"> & { weeks: [number, Matchup[]][] };
+      const saved = await get<Record<string, Saved>>(`${BASE_PATH}/seasons.json`).catch(() => ({}) as Record<string, Saved>);
+      return Promise.all(
+        done!.map((league) => {
+          const s = saved[league.league_id];
+          return s && s.weeks.length === Number(league.settings.last_scored_leg ?? 0) ? { ...s, league, weeks: new Map(s.weeks) } : fetchSeason(league);
+        })
+      );
+    },
+    { revalidateIfStale: false, revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
   // Re-read the league itself too, so a newly scored week shows up on the next refresh.
   const current = useSWR(
     live ? ["seasons-live", ...live.map((l) => l.league_id)] : null,

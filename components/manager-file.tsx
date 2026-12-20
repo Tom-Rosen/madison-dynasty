@@ -10,15 +10,21 @@ export function ManagerFile({ ownerId }: { ownerId: string }) {
   const { seasons, error, isLoading } = useHistory();
   const { teams } = useTeams();
   const username = teams?.find((t) => t.roster.owner_id === ownerId)?.owner;
-  if (error) return null; // the rest of the team page doesn't depend on history
-  if (isLoading || !seasons) return <div className="skeleton h-48" aria-busy="true" aria-label="Loading manager file" />;
+  if (error)
+    return (
+      <Card className="p-4 sm:p-5">
+        <SectionTitle>Career</SectionTitle>
+        <p className="text-sm text-muted">Career stats are napping: Sleeper didn’t send the past seasons. The rest of this page is live.</p>
+      </Card>
+    );
+  if (isLoading || !seasons) return <div className="skeleton h-48" aria-busy="true" aria-label="Loading career" />;
   const c = managerCareer(seasons, ownerId);
   if (!c.years.length) return null;
   const week = (x: typeof c.best) => (x ? `${x.g.season} · wk ${x.g.week}` : "");
 
   return (
     <Card className="p-4 sm:p-5">
-      <SectionTitle aside={`${c.years.length} ${c.years.length === 1 ? "season" : "seasons"} on Sleeper`}>Manager file</SectionTitle>
+      <SectionTitle aside={`${c.years.length} ${c.years.length === 1 ? "season" : "seasons"} on Sleeper`}>Career</SectionTitle>
       <div className="flex flex-wrap gap-1.5">
         {c.titles.map((s) => (
           <span key={s} className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Champion {s}</span>
@@ -66,7 +72,7 @@ export function ManagerFile({ ownerId }: { ownerId: string }) {
             else location.hash = hash;
           }}
           className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-          Open the full file
+          Open the full manager file
         </Link>
       )}
     </Card>

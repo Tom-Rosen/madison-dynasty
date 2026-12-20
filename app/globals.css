@@ -9,7 +9,7 @@
   --color-field: #1f4a36;
   --color-field-soft: #e2eae0;
   --color-brick: #b5472c;
-  --color-brick-soft: #f4e2d9;
+  --color-brick-soft: #f8ece6; /* light enough for small brick text at 4.6:1 */
   --color-gold: #b8912a;
   --color-gold-soft: #f3e9cc;
   --color-gold-ink: #7a5f12; /* gold for text: 5:1+ on paper, card and gold-soft */

@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { LEAGUE_ID } from "@/lib/config";
-import { pickLabel } from "@/lib/format";
-import { fmtPts, fmtSigned, inSentence, ordinal, useGrades, useHistory, usePickTable, useTeams, type Team } from "@/lib/league";
-import { autoBrief, BLOWOUT, CLOSE, managerProfile } from "@/lib/manager-profile";
-import { MANAGERS, type ManagerInfo } from "@/lib/managers";
-import { form, outlook, type Asset } from "@/lib/moves";
+import { pickLabel, wl } from "@/lib/format";
+import { fmtPts, fmtSigned, inSentence, ordinal, teamName, useGrades, useHistory, usePickTable, useTeams, type Team } from "@/lib/league";
+import { autoBrief, BLOWOUT, CLOSE, longestHeld, managerProfile, tradeSummary } from "@/lib/manager-profile";
+import { MANAGERS, managerFor, type ManagerInfo } from "@/lib/managers";
+import { gradeRookies, type Asset } from "@/lib/moves";
 import { useDraft, useSeasons, useTransactions, type Players } from "@/lib/sleeper";
-import { gradeDraft, playerPoints, type SeasonInput } from "@/lib/stats";
+import type { SeasonInput } from "@/lib/stats";
 import { BowlLogo } from "./badger-bowl";
 import { Avatar, PosChip, SectionTitle, TeamLogo } from "./ui";
 
@@ -80,10 +80,19 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
   const bowlNo = (season: string) => chrono.findIndex((s) => s.season === season) + 1;
   const nameIn = (season: string) => {
     const u = raw.data?.find((d) => d.league.season === season)?.users.find((x) => x.user_id === owner);
-    return u?.metadata?.team_name?.trim() || u?.display_name || team.name;
+    return u ? teamName(u) : team.name;
   };
   const pname = (id: string) => players[id]?.n ?? "Unknown player";
-  const rival = (o: string) => inSentence(who(o).name);
+  // Rivals by first name, like the manager this file is about; the team name for anyone not in the manager list
+  const rival = (o: string) => {
+    const u = raw.data?.flatMap((d) => d.users).find((x) => x.user_id === o);
+    return (u && managerFor(u.display_name)?.name) ?? inSentence(who(o).name);
+  };
+  // ", vs Egbukake": the team they play as, unless it's just "Team Kyle" again
+  const asTeam = (o: string) => {
+    const t = who(o).name;
+    return t === `Team ${rival(o)}` || t === rival(o) ? "" : `, vs ${inSentence(t)}`;
+  };
   const place = (n: number, teams: number) => (n === 1 ? "Champion" : n === 2 ? "Runner-up" : n === 3 ? "Third" : n === teams ? "Last" : ordinal(n));
 
   return (
@@ -122,7 +131,7 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
           {c.lasts.map((s) => (
             <figure key={s} className="flex h-[84px] w-[84px] flex-col items-center justify-center rounded-full border-2 border-brick bg-brick-soft text-center leading-tight">
               <span className="font-display text-xl font-black text-brick">{s}</span>
-              <figcaption className="smallcaps text-[9px] tracking-wide text-brick">Last place</figcaption>
+              <figcaption className="smallcaps tracking-wide text-brick">Last place</figcaption>
             </figure>
           ))}
           {!c.titles.length && !c.lasts.length && <p className="text-sm italic text-muted">The trophy case is empty. For now.</p>}
@@ -136,21 +145,34 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
       </div>
 
       <div className="space-y-8 p-4 sm:p-6">
+        {/* Four numbers up front; the rest fold away so nothing buries the bragging rights */}
         <Block title="By the numbers" aside={`${c.years.length} ${c.years.length === 1 ? "season" : "seasons"} on Sleeper, ${p.games} games`}>
           <Tiles>
             <Tile label="Win %" value={`${(p.winPct * 100).toFixed(1)}%`} note={`${c.reg.w}–${c.reg.l}${c.reg.t ? `–${c.reg.t}` : ""} in the regular season`} />
             <Tile label="Points a week" value={fmtPts(c.ppg)} note={`${ordinal(p.ppgRank)} of ${p.managers} managers`} />
             <Tile label="Playoff record" value={p.playoffs.w + p.playoffs.l ? `${p.playoffs.w}–${p.playoffs.l}` : "–"} note={`${p.podiums.length} podium ${p.podiums.length === 1 ? "finish" : "finishes"}`} />
+            <Tile
+              label="Schedule luck"
+              value={`${p.luck >= 0 ? "+" : "−"}${Math.abs(p.luck).toFixed(1)} wins`}
+              note={p.luck >= 0 ? "more wins than the points earned" : "fewer wins than the points earned"}
+            />
+          </Tiles>
+          <details className="group mt-3">
+            <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+              <span aria-hidden className="transition group-open:rotate-90">›</span>
+              <span className="group-open:hidden">All the numbers: best weeks, close games, streaks and rivals</span>
+              <span className="hidden group-open:inline">Fewer numbers</span>
+            </summary>
+            <div className="mt-2 space-y-3">
+              <Tiles>
             {c.best && <Tile label="Best week" value={fmtPts(c.best.me.pts)} note={`${c.best.g.season} · week ${c.best.g.week}`} tone="text-gold-ink" />}
             {c.worst && <Tile label="Worst week" value={fmtPts(c.worst.me.pts)} note={`${c.worst.g.season} · week ${c.worst.g.week}`} tone="text-brick" />}
             <Tile label="Week to week" value={`±${fmtPts(c.swing)}`} note="how much the score swings" />
-          </Tiles>
-        </Block>
-
-        <Block title="How the weeks go" aside="every game on Sleeper">
-          <Tiles>
-            <Tile label="One-score games" value={rec(p.close)} note={`decided by under ${CLOSE}`} />
-            <Tile label="Blowouts" value={rec(p.blowouts)} note={`decided by ${BLOWOUT} or more`} />
+            {c.worst && <Tile label="Worst week" value={fmtPts(c.worst.me.pts)} note={`${c.worst.g.season} · week ${c.worst.g.week}`} tone="text-brick" />}
+            <Tile label="Week to week" value={`±${fmtPts(c.swing)}`} note="how much the score swings" />
+            <Tile label="Week to week" value={`±${fmtPts(c.swing)}`} note="how much the score swings" />
+            <Tile label="One-score games" value={wl(p.close)} note={`decided by under ${CLOSE}`} />
+            <Tile label="Blowouts" value={wl(p.blowouts)} note={`decided by ${BLOWOUT} or more`} />
             <Tile
               label="In the playoffs"
               value={p.playoffs.w + p.playoffs.l ? `${p.playoffs.ppg >= p.playoffs.regPpg ? "+" : "−"}${fmtPts(Math.abs(p.playoffs.ppg - p.playoffs.regPpg))}` : "–"}
@@ -158,14 +180,11 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
             />
             <Tile label="Longest win streak" value={p.streaks.win ? `${p.streaks.win.len} straight` : "–"} note={p.streaks.win ? `ended ${p.streaks.win.to.season} wk ${p.streaks.win.to.week}` : ""} />
             <Tile label="Longest skid" value={p.streaks.loss ? `${p.streaks.loss.len} straight` : "–"} note={p.streaks.loss ? `ended ${p.streaks.loss.to.season} wk ${p.streaks.loss.to.week}` : ""} />
-            <Tile label="Owns" value={p.owns ? rival(p.owns.owner) : "Nobody yet"} note={p.owns ? `${rec(p.owns)} in ${p.owns.n} meetings` : "no winning series"} small />
-            <Tile label="Owned by" value={p.ownedBy ? rival(p.ownedBy.owner) : "Nobody yet"} note={p.ownedBy ? `${rec({ w: p.ownedBy.w, l: p.ownedBy.l, t: p.ownedBy.t })} in ${p.ownedBy.n}` : "no losing series"} small />
-            <Tile
-              label="Schedule luck"
-              value={`${p.luck >= 0 ? "+" : "−"}${Math.abs(p.luck).toFixed(1)} wins`}
-              note={p.luck >= 0 ? "more wins than the points earned" : "fewer wins than the points earned"}
-            />
-          </Tiles>
+            <Tile label="Owns" value={p.owns ? rival(p.owns.owner) : "Nobody yet"} note={p.owns ? `${wl(p.owns)} in ${p.owns.n} meetings${asTeam(p.owns.owner)}` : "no winning series"} small />
+            <Tile label="Owned by" value={p.ownedBy ? rival(p.ownedBy.owner) : "Nobody yet"} note={p.ownedBy ? `${wl({ w: p.ownedBy.w, l: p.ownedBy.l, t: p.ownedBy.t })} in ${p.ownedBy.n}${asTeam(p.ownedBy.owner)}` : "no losing series"} small />
+              </Tiles>
+            </div>
+          </details>
         </Block>
 
         <HowTheyBuild rid={team.rosterId} players={players} seasons={seasons} />
@@ -233,55 +252,20 @@ function HowTheyBuild({ rid, players, seasons }: { rid: number; players: Players
   const rosterNow = useMemo(() => teams?.find((t) => t.rosterId === rid)?.roster.players ?? [], [teams, rid]);
   const pname = (id: string) => players[id]?.n ?? "Unknown player";
 
-  const trades = (txs.data ?? []).filter((t) => t.type === "trade" && t.roster_ids.includes(rid));
-  const partners = new Map<number, number>();
-  for (const t of trades) for (const r of t.roster_ids) if (r !== rid) partners.set(r, (partners.get(r) ?? 0) + 1);
-  const partner = [...partners].sort((a, b) => b[1] - a[1])[0];
-  const adds = (txs.data ?? []).filter((t) => (t.type === "waiver" || t.type === "free_agent") && Object.values(t.adds ?? {}).includes(rid)).length;
-
-  const sides = trades
-    .map((t) => ({ t, side: grades?.trades.get(t.transaction_id)?.sides.find((s) => s.rid === rid) }))
-    .filter((x): x is { t: (typeof trades)[number]; side: NonNullable<typeof x.side> } => !!x.side)
-    .sort((a, b) => b.side.value - b.side.cost - (a.side.value - a.side.cost));
-  const bestTrade = sides[0];
-  const worstTrade = sides.length > 1 ? sides[sides.length - 1] : undefined;
+  const trades = useMemo(() => tradeSummary(rid, txs.data ?? [], grades?.trades), [rid, txs.data, grades]);
+  const held = useMemo(() => longestHeld(seasons, rid, rosterNow), [seasons, rid, rosterNow]);
   const assetName = (a: Asset) => (a.kind === "player" ? pname(a.id) : a.kind === "pick" ? (a.player ? pname(a.player) : `${a.season} R${a.round}`) : `$${a.amount} FAAB`);
-  const haul = (s: { assets: Asset[] }) => s.assets.map(assetName).slice(0, 3).join(", ") || "nothing";
+  const deal = (d: { side: { assets: Asset[] }; from: number[] }) =>
+    `got ${d.side.assets.map(assetName).slice(0, 3).join(", ") || "nothing"} from ${d.from.map((r) => inSentence(byRosterNow(r))).join(" and ")}`;
 
-  // Best rookie pick, graded the same way as the draft review
+  // Best rookie pick, graded exactly as the draft review grades it
   const bestPick = useMemo(() => {
     const d = draft.data;
     if (!d || d.draft.status !== "complete") return undefined;
-    const since = seasons.filter((s) => Number(s.season) >= Number(d.draft.season));
-    const [latest, prior] = [...since].sort((a, b) => Number(b.season) - Number(a.season));
-    if (!latest) return undefined;
-    const rate = form(latest.weeks, prior?.weeks);
-    const { rows } = gradeDraft(
-      d.picks.map((x) => ({ pick_no: x.pick_no, round: x.round, roster_id: x.roster_id, player_id: x.player_id, pos: x.metadata.position || players[x.player_id]?.p || "?" })),
-      playerPoints(since),
-      new Map(d.picks.map((x) => [x.player_id, outlook(x.player_id, players, rate)]))
-    );
-    const perRound = d.picks.filter((x) => x.round === 1).length || 10;
-    const mine = rows.filter((r) => r.roster_id === rid).sort((a, b) => b.poe - a.poe)[0];
+    const mine = gradeRookies(d.picks, d.draft.season, seasons, players).rows.filter((r) => r.roster_id === rid).sort((a, b) => b.poe - a.poe)[0];
+    const perRound = d.picks.filter((x) => x.round === 1).length || byRoster.size;
     return mine && { ...mine, label: pickLabel(mine.round, mine.pick_no, perRound), season: d.draft.season };
-  }, [draft.data, seasons, players, rid]);
-
-  // Longest held: when each current player first shows up on this manager's roster in a scored week
-  const held = useMemo(() => {
-    const first = new Map<string, { season: string; week: number }>();
-    const owner = seasons[0]?.owner.get(rid);
-    for (const s of [...seasons].sort((a, b) => Number(a.season) - Number(b.season))) {
-      const r = [...s.owner].find(([, o]) => o === owner)?.[0];
-      for (const [week, list] of [...s.weeks].sort((a, b) => a[0] - b[0]))
-        for (const id of list.find((m) => m.roster_id === r)?.players ?? []) if (!first.has(id)) first.set(id, { season: s.season, week });
-    }
-    const pts = playerPoints(seasons);
-    return rosterNow
-      .filter((id) => first.has(id))
-      .sort((a, b) => Number(first.get(a)!.season) - Number(first.get(b)!.season) || first.get(a)!.week - first.get(b)!.week || (pts.get(b) ?? 0) - (pts.get(a) ?? 0))
-      .slice(0, 3)
-      .map((id) => ({ id, since: first.get(id)! }));
-  }, [seasons, rid, rosterNow]);
+  }, [draft.data, seasons, players, rid, byRoster.size]);
 
   const ages = rosterNow.map((id) => players[id]).filter((x) => x && x.a && x.p !== "K" && x.p !== "DEF").map((x) => x!.a!);
   const avgAge = ages.length ? ages.reduce((a, b) => a + b, 0) / ages.length : undefined;
@@ -291,22 +275,25 @@ function HowTheyBuild({ rid, players, seasons }: { rid: number; players: Players
   return (
     <Block title="How they build" aside="trades, pickups and the rookie draft, this season">
       <Tiles>
-        <Tile label="Trades" value={String(trades.length)} note={!partner ? "hasn’t made one yet" : partner[1] >= 2 ? `${partner[1]} of them with ${inSentence(byRosterNow(partner[0]))}` : `with ${partners.size} different ${partners.size === 1 ? "team" : "teams"}`} />
-        <Tile label="Waiver and FA adds" value={String(adds)} note="players picked up this season" />
+        <Tile
+          label="Trades"
+          value={String(trades.count)}
+          note={
+            !trades.topPartner
+              ? "hasn’t made one yet"
+              : trades.topPartner[1] >= 2
+                ? `${trades.topPartner[1]} of them with ${inSentence(byRosterNow(trades.topPartner[0]))}`
+                : `with ${trades.partners.size} different ${trades.partners.size === 1 ? "team" : "teams"}`
+          }
+        />
+        <Tile label="Waiver and FA adds" value={String(trades.adds)} note="players picked up this season" />
         <Tile
           label="Best trade"
-          value={bestTrade ? `${fmtSigned(bestTrade.side.value - bestTrade.side.cost)} pts` : "–"}
-          note={bestTrade ? `got ${haul(bestTrade.side)} from ${inSentence(byRosterNow(bestTrade.t.roster_ids.find((r) => r !== rid)!))}` : "no graded trades yet"}
-          small={!bestTrade}
+          value={trades.best ? `${fmtSigned(trades.best.net)} pts` : "–"}
+          note={trades.best ? deal(trades.best) : trades.count ? "no trade has come out ahead yet" : "no trades yet"}
+          small={!trades.best}
         />
-        {worstTrade && worstTrade.side.value - worstTrade.side.cost < 0 && (
-          <Tile
-            label="One they’d take back"
-            value={`${fmtSigned(worstTrade.side.value - worstTrade.side.cost)} pts`}
-            note={`got ${haul(worstTrade.side)} from ${inSentence(byRosterNow(worstTrade.t.roster_ids.find((r) => r !== rid)!))}`}
-            tone="text-brick"
-          />
-        )}
+        {trades.worst && <Tile label="One they’d take back" value={`${fmtSigned(trades.worst.net)} pts`} note={deal(trades.worst)} tone="text-brick" />}
         <Tile
           label="Best rookie pick"
           value={bestPick ? pname(bestPick.player_id) : "–"}
@@ -338,7 +325,6 @@ function HowTheyBuild({ rid, players, seasons }: { rid: number; players: Players
   );
 }
 
-const rec = (r: { w: number; l: number; t: number }) => `${r.w}–${r.l}${r.t ? `–${r.t}` : ""}`;
 const SLOT: Record<string, string> = { SUPER_FLEX: "SF", FLEX: "FLX", DEF: "DEF" };
 
 function Block({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {

@@ -32,7 +32,7 @@ export function Shell({ children }: { children: ReactNode }) {
     { href: "/seasons", label: "Seasons", match: path.startsWith("/seasons"), icon: icon("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4") },
     { href: "/transactions", label: "Moves", match: path.startsWith("/transactions"), icon: icon("M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7") },
     { href: "/picks", label: "Picks", match: path.startsWith("/picks"), icon: icon("M3 5h18v14H3zM3 10h18M9 5v14M15 5v14") },
-    { href: "/history", label: "Hall of Fame", match: path.startsWith("/history"), icon: icon("M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3") },
+    { href: "/history", label: "Hall of Fame", short: "Records", match: path.startsWith("/history"), icon: icon("M8 21h8M12 16v5M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3") },
     { href: "/teams", label: "Teams", match: path.startsWith("/team"), icon: icon("M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z") },
   ];
 
@@ -92,10 +92,11 @@ export function Shell({ children }: { children: ReactNode }) {
               key={n.href}
               href={n.href}
               aria-current={n.match ? "page" : undefined}
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 ${nav.length > 6 ? "text-[10px]" : "text-[11px]"} font-semibold tracking-tight transition ${n.match ? "text-brick" : "text-muted"}`}
+              // 11px is the floor; seven tabs fit a phone only with short labels
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 text-[11px] font-semibold tracking-tight transition ${n.match ? "text-brick" : "text-muted"}`}
             >
               {n.icon}
-              {n.label}
+              {n.short ?? n.label}
             </Link>
           ))}
         </div>

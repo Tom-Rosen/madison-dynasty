@@ -4,6 +4,19 @@ What changed on the Madison Dynasty site, newest first.
 
 ## 2026-12-20
 
+### Easier trade research
+- **Moves is a lot shorter.** Each trade is now a short summary (who got what, each side's grade and the verdict) that opens on tap. A team picker shows one team's trades and pickups, and every team page links to it.
+- **Plainer trade grades.** Each side reads "Now +X · Next 3 seasons +Y". Every B+ is labeled "Won it", the emoji are gone, and the full method sits under "How grades work".
+- **Picks has a "Who owns them" view on phones,** listing every pick a team holds, with your team first.
+- **On a phone, a team page shows the lineup right after the picks.** The career card (renamed from "Manager file") moves to the bottom. During the playoffs the header says "4th seed" instead of "4th place".
+- **Unnamed teams now show their manager's name** ("Team Jake") instead of a Sleeper username, and manager files call rivals by first name.
+- **The playoff path card marks live scores** ("Live · Week 15 · down 46.5"), and the box score has a "Back to the bracket" button at the bottom.
+
+### Fixes and speed
+- **"Best trade" in a manager file only shows a trade that came out ahead.** A manager whose trades all lost value now sees "no trade has come out ahead yet" instead of a negative number. In three-team deals it names the team that actually sent the players.
+- **Schedule luck now matches everywhere.** News, the power rankings and the manager files all count a tied game as half a win.
+- **Past seasons load faster.** The site now loads finished seasons as one saved file instead of dozens of separate requests to Sleeper.
+
 ### Playoff tree
 - **The playoff brackets on News are now real trees:** each round is a column, every game sits level with the games that feed it, and lines join them. The 3rd, 5th and 7th place games sit underneath. On a phone, swipe sideways through the rounds.
 - **Tap any game that has kicked off for its box score:** the score, who's leading the way, and both lineups with every player's NFL team and stat line. Players whose game hasn't started yet say so, and live stats refresh every 10 minutes.
