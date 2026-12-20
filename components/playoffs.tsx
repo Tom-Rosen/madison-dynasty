@@ -18,7 +18,7 @@ import { lineup } from "@/lib/badger-bowl";
 import { fmtPts, inSentence, ordinal, type Manager, type Team } from "@/lib/league";
 import { useLeague, useLosersBracket, useMatchupWeeks, useNflState, usePlayers, useWeekStats, useWinnersBracket } from "@/lib/sleeper";
 import { Lineup } from "./badger-bowl";
-import { Avatar, SectionTitle } from "./ui";
+import { Avatar, Flash, SectionTitle } from "./ui";
 
 /** Brackets, live points and the current week; `active` is true only once Sleeper has a playoff bracket to show. */
 export function usePlayoffs() {
@@ -248,7 +248,9 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
         {tag && (
           <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-white" : "bg-brick-soft text-brick"}`}>{tag}</span>
         )}
-        <span className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>{pts != null ? fmtPts(pts) : ""}</span>
+        <Flash value={pts} className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>
+          {pts != null ? fmtPts(pts) : ""}
+        </Flash>
       </div>
     );
   };
@@ -447,9 +449,9 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
       <h2 className="relative mt-4 font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{headline}</h2>
       {score && score.mine != null && (
         <div className="relative mt-3 flex items-baseline gap-3 font-display text-4xl font-semibold tabular-nums">
-          <span>{fmtPts(score.mine)}</span>
+          <Flash value={score.mine} className="px-1 -mx-1">{fmtPts(score.mine)}</Flash>
           <span className="text-xl text-paper/70">to</span>
-          <span className="text-paper/85">{score.theirs != null ? fmtPts(score.theirs) : "–"}</span>
+          <Flash value={score.theirs} className="px-1 -mx-1 text-paper/85">{score.theirs != null ? fmtPts(score.theirs) : "–"}</Flash>
         </div>
       )}
       {score && score.mine != null && (

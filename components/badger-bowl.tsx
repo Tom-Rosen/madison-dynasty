@@ -55,7 +55,7 @@ export function BowlRecap({ bowl, n, who, players, id }: { bowl: Bowl; n: number
   return (
     <article id={id} className="animate-rise scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
       <header className="flex items-center gap-4 sm:gap-6">
-        <BowlLogo n={n} season={bowl.season} size={104} className="shrink-0 sm:h-32 sm:w-32" />
+        <BowlLogo n={n} season={bowl.season} size={104} className="shrink-0 animate-stamp sm:h-32 sm:w-32" />
         <div className="min-w-0">
           <h2 className="font-display text-4xl font-black italic leading-none tracking-tight sm:text-5xl" style={{ color: bowlInk(n) }}>
             Badger Bowl {roman(n)}

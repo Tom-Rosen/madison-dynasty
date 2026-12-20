@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Manager } from "@/lib/league";
 import { teamLogoUrl, type Players } from "@/lib/sleeper";
 
@@ -257,5 +257,23 @@ export function Segmented<T extends string | number>({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * A live number that washes gold for a moment when it changes, so a refresh shows what moved. Nothing on first
+ * render: only a real change replays it (the key remounts the span).
+ */
+export function Flash({ value, children, className = "" }: { value: number | undefined; children: ReactNode; className?: string }) {
+  const last = useRef(value);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    if (last.current != null && value != null && last.current !== value) setChanges((n) => n + 1);
+    last.current = value;
+  }, [value]);
+  return (
+    <span key={changes} className={`${changes ? "animate-flash rounded-sm" : ""} ${className}`}>
+      {children}
+    </span>
   );
 }

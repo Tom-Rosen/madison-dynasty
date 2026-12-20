@@ -4,6 +4,12 @@ What changed on the Madison Dynasty site, newest first.
 
 ## 2026-12-20
 
+### Motion
+- **Folded sections grow open** (trades, "All the numbers", "How grades work") instead of snapping, and close a little faster than they open.
+- **The Badger Bowl seal stamps onto its recap** when you open a champion card.
+- **Live playoff scores flash gold** for a moment when a refresh changes them.
+- **Reduced motion now keeps fades and color changes** and drops only the movement, instead of switching every animation off.
+
 ### Easier trade research
 - **Moves is a lot shorter.** Each trade is now a short summary (who got what, each side's grade and the verdict) that opens on tap. A team picker shows one team's trades and pickups, and every team page links to it.
 - **Plainer trade grades.** Each side reads "Now +X · Next 3 seasons +Y". Every B+ is labeled "Won it", the emoji are gone, and the full method sits under "How grades work".
