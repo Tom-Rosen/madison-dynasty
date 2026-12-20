@@ -221,6 +221,27 @@ export function useTransactions() {
 }
 
 /** Static file refreshed daily by the deploy workflow; never fetched from Sleeper in the browser. */
+export type WeekStat = { team: string | null; opp: string | null; stats: Record<string, number | undefined> };
+
+/** Every player's NFL box score for one week, keyed by player id, with the team they played for that week. Only fetched on demand (~110 KB). */
+export function useWeekStats(season: string | undefined, week: number | undefined, live = false) {
+  return useSWR(
+    season && week ? ["week-stats", season, week] : null,
+    async () => {
+      const pos = ["QB", "RB", "WR", "TE", "K", "DEF"].map((p) => `position[]=${p}`).join("&");
+      const rows = await get<{ player_id: string; team: string | null; opponent: string | null; stats: WeekStat["stats"] }[]>(
+        `https://api.sleeper.com/stats/nfl/${season}/${week}?season_type=regular&${pos}`
+      );
+      return Object.fromEntries(rows.map((r) => [r.player_id, { team: r.team, opp: r.opponent, stats: r.stats }])) as Record<string, WeekStat>;
+    },
+    live
+      ? { dedupingInterval: 10 * MIN, refreshInterval: 10 * MIN, revalidateOnFocus: false }
+      : { revalidateIfStale: false, revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
+}
+
+export const teamLogoUrl = (team: string) => `https://sleepercdn.com/images/team_logos/nfl/${team.toLowerCase()}.png`;
+
 export function usePlayers() {
   return useSWR<Players>(`${BASE_PATH}/players.json`, get, {
     revalidateIfStale: false,

@@ -1,5 +1,5 @@
 "use client";
-import { Card, ErrorCard, Loading, ManagerTag, PosChip } from "@/components/ui";
+import { Card, ErrorCard, Loading, ManagerTag, PosChip, TeamLogo } from "@/components/ui";
 import { inSentence, useHistory } from "@/lib/league";
 import { useDraft, type DraftPick, type Players } from "@/lib/sleeper";
 import type { SeasonInput } from "@/lib/stats";
@@ -33,6 +33,7 @@ export function DraftBoard({ season, players }: { season: SeasonInput; players: 
       <li key={p.pick_no} className="flex items-center gap-3 py-2">
         <span className="w-10 shrink-0 font-semibold tabular-nums text-muted">{label(p)}</span>
         <PosChip pos={p.metadata.position || players[p.player_id]?.p || "?"} />
+        <TeamLogo team={players[p.player_id]?.t ?? p.metadata.team} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{name}</div>
           {from && <div className="truncate text-xs text-gold-ink">via {inSentence(from)}</div>}

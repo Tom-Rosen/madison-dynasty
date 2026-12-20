@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Card, ErrorCard, Loading, ManagerTag, PosChip, SectionTitle, SortButton, useSort } from "@/components/ui";
+import { Card, ErrorCard, Loading, ManagerTag, PosChip, SectionTitle, SortButton, TeamLogo, useSort } from "@/components/ui";
 import { POSITIONS as POS_ORDER, pickLabel } from "@/lib/format";
 import { fmtPts, fmtSigned, inSentence, useHistory, useTeams } from "@/lib/league";
 import { form, outlook } from "@/lib/moves";
@@ -66,6 +66,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
     const m = meta.get(pickNo)?.metadata;
     return `${m?.first_name ?? ""} ${m?.last_name ?? ""}`.trim() || players[id]?.n || "Unknown player";
   };
+  const teamOf = (pickNo: number, id: string) => players[id]?.t ?? meta.get(pickNo)?.metadata.team;
   const manager = (rid: number) => who(season.owner.get(rid) ?? "");
   const isMine = (rid: number) => !!myOwner && season.owner.get(rid) === myOwner;
   const label = (r: { round: number; pick_no: number }) => pickLabel(r.round, r.pick_no, perRound);
@@ -99,6 +100,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
     <li key={r.pick_no} className="flex items-center gap-3 py-2.5">
       <span className="w-11 shrink-0 font-semibold tabular-nums text-muted">{label(r)}</span>
       <PosChip pos={r.pos} />
+      <TeamLogo team={teamOf(r.pick_no, r.player_id)} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{nameOf(r.pick_no, r.player_id)}</div>
         <div className="truncate text-xs text-muted">
@@ -214,6 +216,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
               {firsts.map((r) => (
                 <li key={r.pos} className="flex items-center gap-2">
                   <PosChip pos={r.pos} />
+                  <TeamLogo team={teamOf(r.pick_no, r.player_id)} />
                   <span className="min-w-0 truncate">
                     <strong>{nameOf(r.pick_no, r.player_id)}</strong> <span className="text-muted">at {label(r)} by {manager(r.roster_id).name}</span>
                   </span>
@@ -271,6 +274,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                   <td className="max-w-0 py-2">
                     <div className="flex items-center gap-2">
                       <PosChip pos={r.pos} />
+                      <TeamLogo team={teamOf(r.pick_no, r.player_id)} />
                       <span className="truncate font-medium">{nameOf(r.pick_no, r.player_id)}</span>
                     </div>
                     <div className="mt-0.5 truncate pl-11 text-xs text-muted md:hidden">

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Manager } from "@/lib/league";
-import type { Players } from "@/lib/sleeper";
+import { teamLogoUrl, type Players } from "@/lib/sleeper";
 
 export function Avatar({ src, name, size = 36, className = "" }: { src: string | null; name: string; size?: number; className?: string }) {
   const [broken, setBroken] = useState(false);
@@ -51,6 +51,13 @@ export function PosChip({ pos, className = "" }: { pos: string; className?: stri
   );
 }
 
+/** An NFL team's logo; a blank disc for free agents or when the image fails, so rows stay aligned. */
+export function TeamLogo({ team, size = 22 }: { team?: string | null; size?: number }) {
+  const [broken, setBroken] = useState(false);
+  if (!team || broken) return <span aria-hidden className="shrink-0 rounded-full bg-rule/70" style={{ width: size, height: size }} />;
+  return <img src={teamLogoUrl(team)} alt="" title={team} width={size} height={size} loading="lazy" onError={() => setBroken(true)} className="shrink-0 object-contain" />;
+}
+
 // Plain-English names for lineup slot abbreviations (shown as a tooltip and read by screen readers)
 const SLOT_FULL: Record<string, string> = {
   SF: "Superflex: QB, RB, WR or TE",
@@ -71,6 +78,7 @@ export function PlayerRow({ id, players, slot }: { id: string; players?: Players
         </abbr>
       )}
       <PosChip pos={p?.p ?? "?"} />
+      <TeamLogo team={p?.t} />
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium">{p?.n ?? (players ? "Unknown player" : "…")}</div>
       </div>

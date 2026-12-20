@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, Segmented, SortButton, useSort } from "@/components/ui";
+import { Card, ErrorCard, Loading, ManagerTag, PageHeader, PosChip, SectionTitle, Segmented, SortButton, TeamLogo, useSort } from "@/components/ui";
 import { fmtMargin, fmtPts, inSentence, useHistory } from "@/lib/league";
 import type { Players } from "@/lib/sleeper";
 import { allPlay, finalPlaces, margin, powerRatings, regularSeason, weekReport, type Game, type SeasonInput } from "@/lib/stats";
@@ -137,6 +137,7 @@ function Report({ season, week, players }: { season: SeasonInput; week: number; 
           {r.teamOfWeek.map((p) => (
             <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
               <PosChip pos={p.pos} />
+              <TeamLogo team={players[p.id]?.t} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{players[p.id]?.n ?? "Unknown player"}</div>
                 <div className="truncate text-xs text-muted">

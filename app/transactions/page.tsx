@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, SectionTitle, Segmented } from "@/components/ui";
+import { Avatar, Card, ErrorCard, Loading, PageHeader, PosChip, SectionTitle, Segmented, TeamLogo } from "@/components/ui";
 import { fmtPts, fmtSigned, inSentence, useGrades, useTeams, type Grades, type Pickup, type Team } from "@/lib/league";
 import { gradeTrade, tradeLine, type Asset, type Tier, type TradeGrade } from "@/lib/moves";
 import { usePlayers, useTransactions, type Players, type Transaction } from "@/lib/sleeper";
@@ -292,6 +292,7 @@ function AssetRow({ a, rid, players, byRoster, graded }: { a: Asset; rid: number
     return (
       <li className="flex items-center gap-2.5">
         <PosChip pos={p?.p ?? "?"} />
+        <TeamLogo team={p?.t} />
         <span className="min-w-0">
           <span className="block truncate font-medium">{p?.n ?? "Unknown player"}</span>
           <span className="block truncate text-xs text-muted">{notes}</span>
@@ -348,6 +349,7 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
           {adds.map((id) => (
             <li key={id} className="flex items-center gap-2">
               <span className="w-3 font-bold text-field">+</span>
+              <TeamLogo team={players?.[id]?.t} size={18} />
               <span className="truncate">{players?.[id]?.n ?? "Unknown player"}</span>
               <span className="text-xs text-muted">{players?.[id]?.p}</span>
             </li>
@@ -355,6 +357,7 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
           {drops.map((id) => (
             <li key={id} className="flex items-center gap-2 text-muted">
               <span className="w-3 font-bold text-brick">−</span>
+              <TeamLogo team={players?.[id]?.t} size={18} />
               <span className="truncate">{players?.[id]?.n ?? "Unknown player"}</span>
               <span className="text-xs">{players?.[id]?.p}</span>
             </li>
