@@ -2,6 +2,22 @@
 
 What changed on the Madison Dynasty site, newest first.
 
+## 2026-12-20
+
+### Playoff tree
+- **The playoff brackets on News are now real trees:** each round is a column, every game sits level with the games that feed it, and lines join them. The 3rd, 5th and 7th place games sit underneath. On a phone, swipe sideways through the rounds.
+- **Tap any game that has kicked off for its box score:** the score, who's leading the way, and both lineups with every player's NFL team and stat line. Players whose game hasn't started yet say so, and live stats refresh every 10 minutes.
+
+### NFL team logos
+- **Every player now has their NFL team's logo beside their name:** rosters, trades and pickups, draft boards and reviews, team of the week, the record book, the Badger Bowl box score and the manager files.
+
+### Meet the Managers
+- **Every manager now has a full file.** Tap a manager at the bottom of Teams (or "Open the full file" on any team) to see their trophy case, a short brief written from their numbers, win % and scoring rank, close games and blowouts, playoff scoring, streaks, who they own and who owns them, schedule luck, how they build (trades, pickups, best rookie pick, roster age, future picks, longest-held players), their all-time team and every season's finish.
+- Nicknames and real write-ups can be added per manager; until then the brief writes itself.
+
+### The Badger Bowl
+- **Every championship is now a numbered Badger Bowl with its own logo:** a round seal with the Capitol dome over the game's Roman numeral. Tap a season's card in the Hall of Fame to relive it: the final score, a short write-up of the matchup and result, the game MVP, and both lineups with every player's NFL team logo and stat line from that week.
+
 ## 2026-12-19
 
 ### Teams

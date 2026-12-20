@@ -67,3 +67,24 @@ test("teamPath follows t*_from before Sleeper fills the next game, then reports 
   const done = teamPath(1, { winners: [], losers: losers2025 }, 17, 15, 10);
   assert.deepEqual(done?.state === "done" && done.place, 10);
 });
+
+test("bracketTree centres each game between its feeders and sets the placement games aside", async () => {
+  const { bracketTree } = await import("./bracket.ts");
+  // This league's 2026 winners bracket: two byes, so each semifinal has one feeder
+  const b = [
+    { m: 1, r: 1, l: null, w: null, t1: 8, t2: 5 },
+    { m: 2, r: 1, l: null, w: null, t1: 1, t2: 9 },
+    { m: 3, r: 2, l: null, w: null, t1: 6, t2: null, t2_from: { w: 1 } },
+    { m: 4, r: 2, l: null, w: null, t1: 7, t2: null, t2_from: { w: 2 } },
+    { m: 5, p: 5, r: 2, l: null, w: null, t1: null, t2: null, t2_from: { l: 2 }, t1_from: { l: 1 } },
+    { m: 6, p: 1, r: 3, l: null, w: null, t1: null, t2: null, t2_from: { w: 4 }, t1_from: { w: 3 } },
+    { m: 7, p: 3, r: 3, l: null, w: null, t1: null, t2: null, t2_from: { l: 4 }, t1_from: { l: 3 } },
+  ];
+  const t = bracketTree(b);
+  const at = (m: number) => t.nodes.find((n) => n.match.m === m)!;
+  assert.equal(t.rows, 2);
+  assert.equal(t.cols, 3);
+  assert.deepEqual([at(1).y, at(3).y, at(2).y, at(4).y, at(6).y], [0.5, 0.5, 1.5, 1.5, 1]);
+  assert.deepEqual(at(6).feeds, [3, 4]);
+  assert.deepEqual(t.side.map((m) => m.m), [7, 5]); // 3rd place, then 5th
+});

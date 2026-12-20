@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
+  bracketTree,
   fromLabel,
   matchLabel,
   nextIfAdvance,
@@ -13,9 +14,11 @@ import {
   type Kind,
   type PathState,
 } from "@/lib/bracket";
-import { fmtPts, inSentence, ordinal, type Team } from "@/lib/league";
-import { useLeague, useLosersBracket, useMatchupWeeks, useNflState, useWinnersBracket } from "@/lib/sleeper";
-import { Avatar, Card, SectionTitle } from "./ui";
+import { lineup } from "@/lib/badger-bowl";
+import { fmtPts, inSentence, ordinal, type Manager, type Team } from "@/lib/league";
+import { useLeague, useLosersBracket, useMatchupWeeks, useNflState, usePlayers, useWeekStats, useWinnersBracket } from "@/lib/sleeper";
+import { Lineup } from "./badger-bowl";
+import { Avatar, SectionTitle } from "./ui";
 
 /** Brackets, live points and the current week; `active` is true only once Sleeper has a playoff bracket to show. */
 export function usePlayoffs() {
@@ -49,15 +52,31 @@ type Playoffs = ReturnType<typeof usePlayoffs>;
 const pointsFor = (p: Playoffs, rosterId: number | null, week: number) =>
   rosterId == null ? undefined : p.points?.get(week)?.find((m) => m.roster_id === rosterId)?.points;
 
+type Pick = { kind: Kind; m: number };
+
 export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Map<number, Team>; me: number | null }) {
   const teams = byRoster.size;
+  const [open, setOpen] = useState<Pick>();
+  const select = (p: Pick) => {
+    const same = open?.kind === p.kind && open.m === p.m;
+    setOpen(same ? undefined : p);
+    if (!same) requestAnimationFrame(() => document.getElementById("playoff-game")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
+  const detail = (kind: Kind) => {
+    const bracket = kind === "winners" ? playoffs.winners : playoffs.losers;
+    const match = open?.kind === kind ? bracket.find((x) => x.m === open.m) : undefined;
+    return match ? (
+      <GameDetail key={`${kind}-${match.m}`} kind={kind} match={match} bracket={bracket} playoffs={playoffs} byRoster={byRoster} teams={teams} onClose={() => setOpen(undefined)} />
+    ) : null;
+  };
   return (
     <>
       {me != null && <PathCard playoffs={playoffs} byRoster={byRoster} me={me} />}
 
       <section className="mb-10">
-        <SectionTitle aside={`Weeks ${playoffs.start}–${playoffs.start + maxRound(playoffs.winners) - 1}`}>Championship bracket</SectionTitle>
-        <Rounds kind="winners" bracket={playoffs.winners} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} />
+        <SectionTitle aside={`Weeks ${playoffs.start}–${playoffs.start + maxRound(playoffs.winners) - 1} · tap a game for the box score`}>Championship bracket</SectionTitle>
+        <Tree kind="winners" bracket={playoffs.winners} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} open={open} onSelect={select} />
+        {detail("winners")}
       </section>
 
       {playoffs.losers.length > 0 && (
@@ -67,7 +86,8 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
             The bottom four, playing for their dignity. Lose and you move on. Lose the last one and you finish{" "}
             {ordinal(teams)}, which everyone will remember.
           </p>
-          <Rounds kind="losers" bracket={playoffs.losers} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} />
+          <Tree kind="losers" bracket={playoffs.losers} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} open={open} onSelect={select} />
+          {detail("losers")}
         </section>
       )}
     </>
@@ -76,97 +96,130 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
 
 const maxRound = (b: BracketMatch[]) => Math.max(1, ...b.map((m) => m.r));
 
-function Rounds({
-  kind,
-  bracket,
-  playoffs,
-  byRoster,
-  me,
-  teams,
-}: {
+// Tree geometry, in px: narrowest column (phones scroll sideways below this), gap between columns where the
+// connectors run, and height per leaf row
+const MIN_COL = 236;
+const GAP = 44;
+const ROW = 128;
+
+type TreeProps = {
   kind: Kind;
   bracket: BracketMatch[];
   playoffs: Playoffs;
   byRoster: Map<number, Team>;
   me: number | null;
   teams: number;
-}) {
+  open?: Pick;
+  onSelect: (p: Pick) => void;
+};
+
+/** The bracket as a tree: rounds left to right, each game level with the middle of the games that feed it. Placement games sit underneath. */
+function Tree(props: TreeProps) {
+  const { kind, bracket, playoffs } = props;
   const last = maxRound(bracket);
-  const rounds = Array.from({ length: last }, (_, i) => i + 1);
+  const { nodes, rows, cols, side } = useMemo(() => bracketTree(bracket), [bracket]);
+  // Columns stretch to fill the page, down to MIN_COL
+  const [avail, setAvail] = useState(0);
+  const measure = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return;
+    const ro = new ResizeObserver(() => setAvail(el.clientWidth));
+    ro.observe(el);
+    setAvail(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  const COL = Math.max(MIN_COL, Math.floor((avail - (cols - 1) * GAP) / cols) || MIN_COL);
+  const width = cols * COL + (cols - 1) * GAP;
+  const height = rows * ROW;
+  const x = (col: number) => col * (COL + GAP);
+  const at = new Map(nodes.map((n) => [n.match.m, n]));
+  const card = (m: BracketMatch) => <MatchCard {...props} match={m} last={last} />;
+
   return (
-    <div className={`grid gap-6 ${last === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2"}`}>
-      {rounds.map((r) => {
-        const week = roundWeek(r, playoffs.start);
-        const games = bracket.filter((m) => m.r === r).sort((a, b) => (a.p ?? 0) - (b.p ?? 0) || a.m - b.m);
-        const decided = games.every((m) => m.w != null);
-        const status = decided ? "Final" : week === playoffs.week ? "Live" : week < playoffs.week ? "Scoring" : `Week ${week}`;
-        return (
-          <div key={r}>
-            <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h3 className="font-display text-lg font-semibold">
-                {kind === "losers" ? `Round ${r}` : r === last ? "Finals" : r === last - 1 ? "Semifinals" : `Round ${r}`}
-              </h3>
-              <span
-                className={`smallcaps rounded-full px-2 py-0.5 ${
-                  status === "Live" ? "bg-brick text-white" : status === "Final" ? "bg-ink/80 text-paper" : "text-muted"
-                }`}
-              >
-                {status === "Live" ? (
-                  <>
-                    <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white align-middle" />
-                    Live · week {week}
-                  </>
-                ) : (
-                  status
-                )}
-              </span>
-            </div>
-            <ul className="space-y-3">
-              {games.map((m) => (
-                <li key={m.m}>
-                  <MatchCard kind={kind} match={m} bracket={bracket} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} last={last} />
-                </li>
-              ))}
-            </ul>
+    <>
+      {/* Scrolls sideways on phones; the bracket keeps its shape instead of reflowing */}
+      <div ref={measure} className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+        <div style={{ width }} className="relative">
+          <div className="mb-3 flex" style={{ gap: GAP }}>
+            {Array.from({ length: cols }, (_, i) => (
+              <RoundHead key={i} kind={kind} r={i + 1} last={last} bracket={bracket} playoffs={playoffs} width={COL} />
+            ))}
           </div>
-        );
-      })}
+          <div className="relative" style={{ height }}>
+            <svg aria-hidden className="absolute inset-0 text-rule" width={width} height={height}>
+              {nodes.flatMap((n) =>
+                n.feeds.map((f) => {
+                  const from = at.get(f)!;
+                  const x1 = x(from.col) + COL, y1 = from.y * ROW, x2 = x(n.col), y2 = n.y * ROW, mid = x1 + GAP / 2;
+                  return <path key={`${f}-${n.match.m}`} d={`M${x1},${y1} H${mid} V${y2} H${x2}`} fill="none" stroke="currentColor" strokeWidth="2" />;
+                })
+              )}
+            </svg>
+            {nodes.map((n) => (
+              <div key={n.match.m} className="absolute -translate-y-1/2" style={{ left: x(n.col), top: n.y * ROW, width: COL }}>
+                {card(n.match)}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+      {side.length > 0 && (
+        <div className="mt-5">
+          <h3 className="smallcaps mb-2 text-muted">Also playing for places</h3>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {side.map((m) => (
+              <li key={m.m}>{card(m)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function roundStatus(bracket: BracketMatch[], r: number, playoffs: Playoffs) {
+  const week = roundWeek(r, playoffs.start);
+  const decided = bracket.filter((m) => m.r === r).every((m) => m.w != null);
+  return { week, status: decided ? "Final" : week === playoffs.week ? "Live" : week < playoffs.week ? "Scoring" : `Week ${week}` };
+}
+
+function RoundHead({ kind, r, last, bracket, playoffs, width }: { kind: Kind; r: number; last: number; bracket: BracketMatch[]; playoffs: Playoffs; width: number }) {
+  const { week, status } = roundStatus(bracket, r, playoffs);
+  return (
+    <div style={{ width }} className="flex items-baseline justify-between gap-2">
+      <h3 className="font-display text-lg font-semibold">{kind === "losers" ? (r === last ? "Last-place game" : `Round ${r}`) : r === last ? "Finals" : r === last - 1 ? "Semifinals" : `Round ${r}`}</h3>
+      <StatusChip status={status} week={week} />
     </div>
   );
 }
 
-function MatchCard({
-  kind,
-  match,
-  bracket,
-  playoffs,
-  byRoster,
-  me,
-  teams,
-  last,
-}: {
-  kind: Kind;
-  match: BracketMatch;
-  bracket: BracketMatch[];
-  playoffs: Playoffs;
-  byRoster: Map<number, Team>;
-  me: number | null;
-  teams: number;
-  last: number;
-}) {
+function StatusChip({ status, week }: { status: string; week: number }) {
+  return (
+    <span className={`smallcaps shrink-0 rounded-full px-2 py-0.5 ${status === "Live" ? "bg-brick text-white" : status === "Final" ? "bg-ink/80 text-paper" : "text-muted"}`}>
+      {status === "Live" ? (
+        <>
+          <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-white align-middle" />
+          Live · wk {week}
+        </>
+      ) : (
+        status
+      )}
+    </span>
+  );
+}
+
+function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, open, onSelect }: TreeProps & { match: BracketMatch; last: number }) {
   const week = roundWeek(match.r, playoffs.start);
   const name = (id: number) => inSentence(byRoster.get(id)?.name ?? `Team ${id}`);
   const p1 = pointsFor(playoffs, match.t1, week);
   const p2 = pointsFor(playoffs, match.t2, week);
   const places = match.w != null ? placements(kind, match, teams) : undefined;
+  // A box score exists once both teams are set and the week has started
+  const ready = match.t1 != null && match.t2 != null && week <= playoffs.week && !!playoffs.points?.get(week);
+  const selected = open?.kind === kind && open.m === match.m;
 
   const side = (t: number | null, from: BracketFrom | undefined, pts: number | undefined, other: number | undefined) => {
     if (t == null) {
-      return (
-        <div className="flex min-h-11 items-center px-3 text-sm italic text-muted">
-          {from ? fromLabel(kind, from, bracket, name) : "TBD"}
-        </div>
-      );
+      return <div className="flex min-h-11 items-center px-3 text-sm italic leading-snug text-muted">{from ? fromLabel(kind, from, bracket, name) : "TBD"}</div>;
     }
     const team = byRoster.get(t);
     const ahead = pts != null && other != null && pts > other;
@@ -175,35 +228,118 @@ function MatchCard({
       if (places) tag = places.w === 1 && t === match.w ? "Champion" : t === match.w && places.w === teams ? "Last place" : undefined;
       else if (kind === "losers" && t === match.w) tag = "sinks";
     }
+    const bye = match.r > 1 && !from && !match.p;
     return (
-      <Link
-        href={`/team/${t}`}
-        className={`flex min-h-11 items-center gap-2.5 px-3 py-1.5 transition hover:bg-paper/70 ${t === me ? "bg-gold-soft/70" : ""}`}
-      >
+      <div className={`flex min-h-11 items-center gap-2.5 px-3 py-1.5 ${t === me ? "bg-gold-soft/70" : ""}`}>
         <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={26} />
         <span className={`min-w-0 flex-1 truncate ${ahead ? "font-bold" : "font-medium"}`}>{team?.name ?? `Team ${t}`}</span>
+        {bye && <span className="smallcaps shrink-0 text-[10px] text-muted">bye</span>}
         {tag && (
-          <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-white" : "bg-brick-soft text-brick"}`}>
-            {tag}
-          </span>
+          <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-white" : "bg-brick-soft text-brick"}`}>{tag}</span>
         )}
-        <span className={`w-14 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>
-          {pts != null ? fmtPts(pts) : ""}
-        </span>
-      </Link>
+        <span className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>{pts != null ? fmtPts(pts) : ""}</span>
+      </div>
     );
   };
 
-  return (
-    <Card className="overflow-hidden">
-      {match.p != null && (
-        <div className="smallcaps border-b border-rule bg-paper/60 px-3 py-1.5 text-muted">{matchLabel(kind, match, last, teams)}</div>
-      )}
+  const body = (
+    <>
+      {match.p != null && match.p !== 1 && <div className="smallcaps border-b border-rule bg-paper/60 px-3 py-1.5 text-muted">{matchLabel(kind, match, last, teams)}</div>}
       <div className="divide-y divide-rule/70">
         {side(match.t1, match.t1_from, p1, p2)}
         {side(match.t2, match.t2_from, p2, p1)}
       </div>
-    </Card>
+    </>
+  );
+  const shell = `block w-full overflow-hidden rounded-2xl border bg-card text-left shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)]`;
+  return ready ? (
+    <button
+      type="button"
+      aria-expanded={selected}
+      aria-controls="playoff-game"
+      aria-label={`${matchLabel(kind, match, last, teams)}: ${name(match.t1!)} vs ${name(match.t2!)}. Show box score`}
+      onClick={() => onSelect({ kind, m: match.m })}
+      className={`${shell} transition hover:-translate-y-0.5 hover:border-gold ${selected ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
+    >
+      {body}
+    </button>
+  ) : (
+    <div className={`${shell} border-rule`}>{body}</div>
+  );
+}
+
+/** A playoff game's box score: the scoreboard, then both lineups with every player's NFL team and stat line. */
+function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }: { kind: Kind; match: BracketMatch; bracket: BracketMatch[]; playoffs: Playoffs; byRoster: Map<number, Team>; teams: number; onClose: () => void }) {
+  const league = useLeague();
+  const { data: players } = usePlayers();
+  const week = roundWeek(match.r, playoffs.start);
+  const done = match.w != null;
+  const live = !done && week === playoffs.week;
+  const { data: stats } = useWeekStats(league.data?.season, week, live);
+  const list = playoffs.points?.get(week) ?? [];
+  const slots = league.data?.roster_positions.filter((p) => p !== "BN") ?? [];
+  if (!players || match.t1 == null || match.t2 == null) return null;
+
+  const sides = [match.t1, match.t2].map((rid) => ({ rid, ...lineup(list.find((x) => x.roster_id === rid), slots, players) }));
+  const [lead, trail] = [...sides].sort((a, b) => b.pts - a.pts);
+  const manager = (rid: number): Manager => {
+    const t = byRoster.get(rid);
+    return { name: t?.name ?? `Team ${rid}`, avatar: t?.avatar ?? null, rosterId: rid };
+  };
+  // In the Toilet Bowl the bracket's "winner" is the team that scored less, so go by points
+  const top = [...lead.starters].sort((a, b) => b.pts - a.pts)[0];
+  const label = matchLabel(kind, match, maxRound(bracket), teams);
+  const status = done ? "Final" : live ? "Live" : `Week ${week}`;
+
+  return (
+    <article id="playoff-game" className="animate-rise mt-5 scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-3xl font-black italic leading-none tracking-tight">{label}</h3>
+          <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
+            Week {week} <StatusChip status={status} week={week} />
+          </p>
+        </div>
+        <button type="button" onClick={onClose} className="-mr-2 -mt-2 inline-flex min-h-11 min-w-11 items-center justify-center rounded-full text-xl text-muted hover:bg-paper hover:text-ink" aria-label="Close box score">
+          ×
+        </button>
+      </header>
+
+      <ol className="mt-5 divide-y divide-rule rounded-xl border border-rule">
+        {[lead, trail].map((s, i) => {
+          const m = manager(s.rid);
+          return (
+            <li key={s.rid} className={`flex items-center gap-3 px-3 py-3 sm:px-4 ${i === 0 && s.pts > trail.pts ? "bg-gold-soft/60" : ""}`}>
+              <Avatar src={m.avatar} name={m.name} size={32} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold">{m.name}</div>
+                <Link href={`/team/${s.rid}`} className="text-xs text-muted underline underline-offset-2 hover:text-ink">
+                  Team page
+                </Link>
+              </div>
+              <span className={`font-display text-3xl tabular-nums sm:text-4xl ${i === 0 ? "font-black" : "font-semibold text-muted"}`}>{fmtPts(s.pts)}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {top && top.pts > 0 && (
+        <p className="mt-3 text-sm">
+          <span className="smallcaps mr-1.5 text-gold-ink">{done ? "Top scorer" : "Leading the way"}</span>
+          {players[top.id]?.n ?? "Unknown player"} with {fmtPts(top.pts)} for {inSentence(manager(lead.rid).name)}
+          {lead.pts !== trail.pts && <>, who {done ? "won by" : "leads by"} {fmtPts(lead.pts - trail.pts)}</>}.
+        </p>
+      )}
+
+      <section className="mt-6" aria-label="Box score">
+        <h4 className="mb-3 border-b border-ink/80 pb-1.5 font-display text-xl font-semibold italic">Box score</h4>
+        <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
+          {sides.map((s) => (
+            <Lineup key={s.rid} side={s} m={manager(s.rid)} mvp={done ? top?.id : undefined} name={(id) => players[id]?.n ?? "Unknown player"} players={players} stats={stats} live={live} />
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">NFL stats from Sleeper for week {week}{live ? ", updating every 10 minutes while the games are on" : ""}.</p>
+      </section>
+    </article>
   );
 }
 

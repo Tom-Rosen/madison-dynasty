@@ -90,3 +90,28 @@ export function teamPath(rosterId: number, b: Brackets, currentWeek: number, pla
 export function nextIfAdvance(match: BracketMatch, bracket: BracketMatch[]) {
   return bracket.find((x) => x.t1_from?.w === match.m || x.t2_from?.w === match.m);
 }
+
+export type TreeNode = { match: BracketMatch; col: number; y: number; feeds: number[] }; // y: centre, in leaf rows
+
+/**
+ * Lays a bracket out as a tree: the p=1 game on the right, each game centred between the games that feed it
+ * (a bye side has no feeder, so a game with one feeder sits level with it), leaves stacked one per row.
+ * Placement games other than p=1 aren't part of the tree; they come back in `side`.
+ */
+export function bracketTree(bracket: BracketMatch[]) {
+  const byId = new Map(bracket.map((m) => [m.m, m]));
+  const root = bracket.find((m) => m.p === 1) ?? [...bracket].sort((a, b) => b.r - a.r)[0];
+  const nodes: TreeNode[] = [];
+  let rows = 0;
+  const last = root?.r ?? 0;
+  const place = (m: BracketMatch): number => {
+    const feeds = [m.t1_from?.w, m.t2_from?.w].map((id) => (id != null ? byId.get(id) : undefined)).filter((x): x is BracketMatch => !!x);
+    const ys = feeds.map(place);
+    const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : rows++ + 0.5;
+    nodes.push({ match: m, col: m.r - 1, y, feeds: feeds.map((f) => f.m) });
+    return y;
+  };
+  if (root) place(root);
+  const inTree = new Set(nodes.map((n) => n.match.m));
+  return { nodes, rows: Math.max(1, rows), cols: last, side: bracket.filter((m) => !inTree.has(m.m)).sort((a, b) => (a.p ?? 99) - (b.p ?? 99)) };
+}
