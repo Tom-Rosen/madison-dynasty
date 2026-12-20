@@ -124,7 +124,6 @@ export function useHistory() {
 }
 
 /** Lowercase letters and digits only, so “Why not me” matches why not me. */
-export const normalize = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export { fmtMargin, fmtPts, fmtSigned, inSentence } from "./format";
 

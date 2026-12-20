@@ -4,6 +4,9 @@ What changed on the Madison Dynasty site, newest first.
 
 ## 2026-12-20
 
+### Login
+- **A new opening.** Downtown Madison lights up as pixel art in a gold wave from the Capitol, then the ten teams are dealt as a deck of cards that splits into two wings. Tap your card to go in. Guest is still one tap away.
+
 ### Motion
 - **Folded sections grow open** (trades, "All the numbers", "How grades work") instead of snapping, and close a little faster than they open.
 - **The Badger Bowl seal stamps onto its recap** when you open a champion card.

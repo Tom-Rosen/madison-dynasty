@@ -1,8 +1,7 @@
 "use client";
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { normalize, useTeams, type Team } from "@/lib/league";
-import { Isthmus } from "./isthmus";
-import { Avatar } from "./ui";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTeams } from "@/lib/league";
+import { PixelMap } from "./pixel-map";
 
 // Not real auth: it only tailors the view. The choice lives in memory only, so every visit starts at the gate.
 const OLD_KEY = "md:team"; // where earlier versions saved the team; cleared so it doesn't linger
@@ -25,129 +24,184 @@ export function IdentityGate({ children }: { children: ReactNode }) {
   return <IdentityContext.Provider value={value}>{children}</IdentityContext.Provider>;
 }
 
+// Where card i of the ten sits: stacked as a deck in the middle, or parted into two curved wings like a curtain
+function place(i: number, total: number, phase: "map" | "deck" | "split") {
+  const side = i % 2 === 0 ? -1 : 1;
+  const row = Math.floor(i / 2);
+  const rows = Math.ceil(total / 2);
+  const norm = rows > 1 ? row / (rows - 1) - 0.5 : 0; // -0.5 at the top of a wing, 0.5 at the bottom
+  const zIndex = side < 0 ? i + 1 : total - i;
+  if (phase !== "split") {
+    const drop = phase === "map" ? 40 : 0;
+    return {
+      zIndex,
+      opacity: phase === "map" ? 0 : 1,
+      transform: `translate(-50%, -50%) translate(${side * row * 4}px, ${norm * 10 + drop}px) rotate(${side * row * 2}deg)`,
+    };
+  }
+  const arch = Math.cos(norm * Math.PI) * 2.5; // middle cards bow outward
+  return {
+    zIndex,
+    transitionDelay: `${row * 50}ms`,
+    transform: `translate(-50%, -50%) translate(${side * (34 + arch)}vw, ${norm * 66}dvh) rotate(${side * norm * 18}deg)`,
+  };
+}
+
 function Login({ onChoose }: { onChoose: (v: string) => void }) {
-  const { teams, error: loadError } = useTeams();
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  const [leaving, setLeaving] = useState(false);
-  const q = normalize(text);
+  const { teams, error } = useTeams();
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [mapDone, setMapDone] = useState(false);
+  const [phase, setPhase] = useState<"map" | "deck" | "split">("map");
+  const sorted = useMemo(() => teams && [...teams].sort((a, b) => a.name.localeCompare(b.name)), [teams]);
+
+  // Once the map has drawn and the teams are in: deal the deck, then part it
+  useEffect(() => {
+    if (!mapDone || !sorted) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setPhase("split");
+    setPhase("deck");
+    const t = setTimeout(() => setPhase("split"), 550);
+    return () => clearTimeout(t);
+  }, [mapDone, sorted]);
 
   // Let the map dive into the Capitol before the site appears (skipped with reduced motion)
   const enter = (v: string) => {
-    if (leaving) return;
-    setLeaving(true);
+    if (chosen) return;
+    setChosen(v);
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setTimeout(() => onChoose(v), still ? 0 : 520);
   };
 
-  const matches = useMemo(
-    () =>
-      q.length < 2 || !teams
-        ? []
-        : teams.filter((t) => normalize(t.name).includes(q) || normalize(t.owner).includes(q)),
-    [q, teams]
-  );
-
-  const pick = (t: Team) => enter(String(t.rosterId));
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (q === "guest") return enter("guest");
-    const exact = teams?.find((t) => normalize(t.name) === q || normalize(t.owner) === q);
-    if (exact) return pick(exact);
-    if (matches.length === 1) return pick(matches[0]);
-    setError(
-      loadError ? "Sleeper isn’t answering, so we can’t check team names right now. Try again in a minute, or continue as guest." :
-      !teams ? "Still pulling the league from Sleeper. Give it a second and try again." :
-      matches.length ? "That matches more than one team. Tap yours below." :
-      `Nobody in this league goes by “${text.trim()}”. Try your team name or Sleeper username, or type guest.`
-    );
-  };
-
+  const open = phase === "split";
   return (
-    <main className={`relative min-h-dvh overflow-hidden md:grid md:grid-cols-[1.2fr_1fr] ${leaving ? "gate-leaving" : ""}`}>
-      {/* the map melts into the paper below it on phones, beside it on desktop */}
-      <div className="relative h-[52dvh] min-h-72 overflow-hidden [mask-image:linear-gradient(to_bottom,black_75%,transparent)] md:h-auto md:min-h-dvh md:[mask-image:linear-gradient(to_right,black_80%,transparent)]">
-        {/* a little closer in on phones, where the band is short */}
-        <div className="absolute inset-0 max-md:scale-[1.45]">
-          <Isthmus className="gate-map absolute inset-0" />
-        </div>
+    <main className={`relative h-dvh overflow-hidden ${chosen ? "gate-leaving" : ""}`}>
+      <div className="gate-map absolute inset-0 overflow-hidden">
+        <PixelMap onDone={() => setMapDone(true)} />
       </div>
 
-      <div className="gate-panel relative mx-auto flex w-full max-w-md flex-col px-6 pb-10 md:max-w-lg md:justify-center md:px-12">
-        <h1 className="animate-rise font-display text-6xl font-black italic leading-[0.9] tracking-tight [animation-delay:700ms] sm:text-7xl">
-          Madison
-          <br />
-          Dynasty
-        </h1>
-        <p className="mt-5 animate-rise text-lg text-muted [animation-delay:850ms]">
-          Ten managers. One trophy. Nine excuses. Which team is yours?
-        </p>
+      <div className="gate-panel absolute inset-0 grid place-items-center">
+        {/* the title waits behind the deck and shows once the curtain parts, on a sign drawn like the map */}
+        <PixelFrame
+          className={`max-w-[56vw] transition-opacity duration-500 translate-y-[14dvh] md:max-w-xl ${
+            open || error ? "opacity-100 delay-300" : "pointer-events-none opacity-0"
+          }`}
+          inner="flex flex-col items-center px-4 py-5 text-center md:px-12 md:py-8"
+        >
+          <h1 className="font-pixel text-[46px] uppercase leading-[0.8] sm:text-6xl md:text-[96px]">
+            Madison
+            <br />
+            Dynasty
+          </h1>
+          <p className="mt-3 text-xs text-muted md:mt-4 md:text-base">Ten managers. One trophy. Nine excuses.</p>
+          {error ? (
+            <p role="alert" className="mt-4 text-sm text-brick">
+              Sleeper isn’t answering, so the teams can’t load right now. Try again in a minute, or continue as guest.
+            </p>
+          ) : (
+            <p className="mt-4 flex items-center gap-2 font-pixel text-xl uppercase text-brick md:mt-6 md:text-3xl">
+              <PixelArrow /> Pick your team <PixelArrow flip />
+            </p>
+          )}
+          <button
+            onClick={() => enter("guest")}
+            className="mt-3 text-xs font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink md:mt-5 md:text-sm"
+          >
+            Just here to judge? Continue as guest
+          </button>
+        </PixelFrame>
 
-        <form onSubmit={submit} className="mt-8 animate-rise [animation-delay:950ms]">
-          <label htmlFor="team" className="smallcaps text-muted">
-            Team name or Sleeper username
-          </label>
-          <div className="mt-2 flex items-center gap-2 border-b-2 border-ink pb-1 focus-within:border-brick">
-            <input
-              id="team"
-              autoFocus
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setError("");
-              }}
-              placeholder="e.g. Kraft Macaroni"
-              className="min-w-0 flex-1 bg-transparent py-2 font-display text-2xl outline-none placeholder:text-ink/60 gate-input"
-            />
-            <button
-              type="submit"
-              aria-label="Enter"
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ink text-paper transition active:scale-95"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-            </button>
-          </div>
-          <p role="alert" className="mt-2 min-h-5 text-sm text-brick">{error}</p>
-
-          {matches.length > 0 && (
-            <ul className="mt-1 space-y-2">
-              {matches.map((t) => (
-                <li key={t.rosterId}>
+        {sorted && (
+          <ul aria-label="Teams" inert={!open} className="pointer-events-none absolute inset-0">
+            {sorted.map((t, i) => {
+              const mine = chosen === String(t.rosterId);
+              return (
+                <li
+                  key={t.rosterId}
+                  style={place(i, sorted.length, phase)}
+                  className="absolute left-1/2 top-1/2 transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)]"
+                >
                   <button
-                    type="button"
-                    onClick={() => pick(t)}
-                    className="flex w-full items-center gap-3 rounded-xl border border-rule bg-card px-3 py-2.5 text-left transition hover:border-ink active:scale-[0.99]"
+                    onClick={() => enter(String(t.rosterId))}
+                    className={`group pointer-events-auto block w-[72px] text-left transition duration-300 md:w-[92px] ${
+                      mine ? "scale-125" : chosen ? "opacity-0" : "motion-safe:hover:scale-110"
+                    }`}
                   >
-                    <Avatar src={t.avatar} name={t.name} size={36} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{t.name}</span>
-                      <span className="block truncate text-xs text-muted">@{t.owner}</span>
-                    </span>
-                    <span className="text-muted">→</span>
+                    <PixelFrame inner="p-1">
+                      <PixelAvatar src={t.avatar} name={t.name} crisp={mine} />
+                      <span className="mt-1 line-clamp-2 min-h-[2lh] text-center font-pixel text-[15px] uppercase leading-[0.85] md:text-lg md:leading-[0.85]">
+                        {t.name}
+                      </span>
+                    </PixelFrame>
                   </button>
                 </li>
-              ))}
-            </ul>
-          )}
-        </form>
+              );
+            })}
+          </ul>
+        )}
 
-        <button
-          onClick={() => enter("guest")}
-          className="mt-8 animate-rise [animation-delay:1050ms] self-start text-sm font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink"
-        >
-          Just here to judge? Continue as guest
-        </button>
-        <p className="mt-auto pt-10 text-xs text-muted md:mt-10">
-          Map data ©{" "}
-          <a href="https://www.openstreetmap.org/copyright" className="underline decoration-rule underline-offset-2 hover:text-ink">
-            OpenStreetMap contributors
-          </a>
-        </p>
+        {mapDone && !sorted && !error && (
+          <p className="absolute bottom-12 text-sm text-muted">Pulling the league from Sleeper…</p>
+        )}
       </div>
+
+      <p className="absolute inset-x-0 bottom-2 text-center text-[10px] text-muted">
+        Map data ©{" "}
+        <a href="https://www.openstreetmap.org/copyright" className="underline decoration-rule underline-offset-2 hover:text-ink">
+          OpenStreetMap contributors
+        </a>
+      </p>
     </main>
+  );
+}
+
+/** A box drawn like the map: stepped pixel corners, an ink outline and a hard shadow. */
+function PixelFrame({ children, className = "", inner = "" }: { children: ReactNode; className?: string; inner?: string }) {
+  return (
+    <div className={`[filter:drop-shadow(3px_3px_0_var(--color-ink))] ${className}`}>
+      <div className="pixel-corners bg-ink p-[3px]">
+        <div className={`pixel-corners bg-card ${inner}`}>{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** The team's Sleeper avatar redrawn at 16x16 so it matches the map; the real image shows on hover and once chosen. */
+function PixelAvatar({ src, name, crisp }: { src: string | null; name: string; crisp: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    if (!src) return;
+    const img = new Image();
+    img.onload = () => ref.current?.getContext("2d")?.drawImage(img, 0, 0, 16, 16);
+    img.onerror = () => setBroken(true);
+    img.src = src;
+  }, [src]);
+  if (!src || broken) {
+    return (
+      <span aria-hidden className="grid aspect-square w-full place-items-center bg-field font-pixel text-4xl text-paper">
+        {name.replace(/[^\p{L}\p{N}]/gu, "").charAt(0).toUpperCase() || "?"}
+      </span>
+    );
+  }
+  return (
+    <span className="relative block aspect-square w-full overflow-hidden bg-rule">
+      <canvas ref={ref} width={16} height={16} aria-hidden className="absolute inset-0 h-full w-full [image-rendering:pixelated]" />
+      {/* eslint-disable-next-line @next/next/no-img-element -- static export, small Sleeper thumbnail */}
+      <img
+        src={src}
+        alt=""
+        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-300 ${
+          crisp ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+        }`}
+      />
+    </span>
+  );
+}
+
+/** A blinking pixel arrow pointing out at the team cards. */
+function PixelArrow({ flip = false }: { flip?: boolean }) {
+  return (
+    <svg viewBox="0 0 4 7" aria-hidden shapeRendering="crispEdges" className={`h-[0.7em] fill-current motion-safe:animate-blink ${flip ? "" : "-scale-x-100"}`}>
+      <path d="M0 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1z" />
+    </svg>
   );
 }
