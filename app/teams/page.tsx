@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
-import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle } from "@/components/ui";
+import { MeetTheManagers } from "@/components/meet-the-managers";
+import { Avatar, ErrorCard, Loading, PageHeader } from "@/components/ui";
 import { record, useTeams, type Team } from "@/lib/league";
-import { MANAGERS, managerFor } from "@/lib/managers";
+import { managerFor } from "@/lib/managers";
 import { TeamView } from "../team/[id]/team-view";
 
 /** Every team in standings order; tap one to open its roster, picks and manager file. Yours starts open. */
@@ -32,29 +33,7 @@ export default function Teams() {
         ))}
       </ul>
 
-      <section className="mt-14">
-        <SectionTitle aside="more to come">Meet the managers</SectionTitle>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {MANAGERS.map((m) => {
-            const team = teams.find((t) => t.owner.toLowerCase() === m.username.toLowerCase());
-            return (
-              <li key={m.username}>
-                <Card className={`flex h-full gap-3 p-4 ${team?.rosterId === me ? "ring-2 ring-gold" : ""}`}>
-                  <Avatar src={team?.avatar ?? null} name={team?.name ?? m.name} size={48} />
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-baseline gap-x-2">
-                      <h3 className="font-display text-xl font-bold leading-tight">{m.name}</h3>
-                      {m.title && <span className="smallcaps text-brick">{m.title}</span>}
-                    </div>
-                    <p className="truncate text-sm text-muted">{team ? team.name : `@${m.username}`}</p>
-                    <p className="mt-2 text-sm">{m.bio ?? <span className="italic text-muted">Scouting report coming soon.</span>}</p>
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      <MeetTheManagers teams={teams} me={me} />
     </>
   );
 }

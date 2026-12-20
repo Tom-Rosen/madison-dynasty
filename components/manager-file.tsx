@@ -1,11 +1,15 @@
 "use client";
-import { fmtPts, ordinal, record, useHistory } from "@/lib/league";
+import Link from "next/link";
+import { fmtPts, ordinal, record, useHistory, useTeams } from "@/lib/league";
+import { managerAnchor } from "./meet-the-managers";
 import { managerCareer } from "@/lib/stats";
 import { Card, SectionTitle } from "./ui";
 
 /** Career card for whoever manages a team: trophies, record, scoring extremes and every season's finish. */
 export function ManagerFile({ ownerId }: { ownerId: string }) {
   const { seasons, error, isLoading } = useHistory();
+  const { teams } = useTeams();
+  const username = teams?.find((t) => t.roster.owner_id === ownerId)?.owner;
   if (error) return null; // the rest of the team page doesn't depend on history
   if (isLoading || !seasons) return <div className="skeleton h-48" aria-busy="true" aria-label="Loading manager file" />;
   const c = managerCareer(seasons, ownerId);
@@ -50,6 +54,21 @@ export function ManagerFile({ ownerId }: { ownerId: string }) {
           </li>
         ))}
       </ol>
+      {username && (
+        <Link
+          href={`/teams/#${managerAnchor(username)}`}
+          // Already on Teams: set the hash natively so Meet the Managers hears a hashchange (Next's pushState fires none)
+          onClick={(e) => {
+            if (!/\/teams\/?$/.test(location.pathname)) return;
+            e.preventDefault();
+            const hash = `#${managerAnchor(username)}`;
+            if (location.hash === hash) window.dispatchEvent(new HashChangeEvent("hashchange"));
+            else location.hash = hash;
+          }}
+          className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+          Open the full file
+        </Link>
+      )}
     </Card>
   );
 }

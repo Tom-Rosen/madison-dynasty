@@ -1,6 +1,7 @@
 // Who runs each team, keyed by Sleeper username (team names change; usernames don't).
-// bio is optional: fill it in and it shows on the Teams page under Meet the Managers.
-export type ManagerInfo = { username: string; name: string; title?: string; bio?: string };
+// Optional, shown in each manager's file under Meet the Managers on the Teams page:
+// nickname: the earned name, shown in quotes. bio: a written brief; until there is one, the file writes one from the numbers.
+export type ManagerInfo = { username: string; name: string; title?: string; nickname?: string; bio?: string };
 
 export const MANAGERS: ManagerInfo[] = [
   { username: "jkpond6", name: "JPo", title: "Commissioner" },
