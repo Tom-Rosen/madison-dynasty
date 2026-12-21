@@ -5,6 +5,7 @@ import { useIdentity } from "@/components/identity";
 import { Avatar, Card, ErrorCard, Loading, PageHeader, SectionTitle, Segmented, SortButton, useSort } from "@/components/ui";
 import { inSentence, useHistory, usePickTable, useTeams } from "@/lib/league";
 import { DraftReview } from "./draft-review";
+import { PicksRings } from "./picks-rings";
 
 export default function PickBoard() {
   const { me } = useIdentity();
@@ -44,9 +45,11 @@ export default function PickBoard() {
   const tradedCount = cells.filter((c) => c.season === season && c.owner !== c.original).length;
 
   const totals = teams
-    .map((t) => ({ team: t, n: cells.filter((c) => c.owner === t.rosterId).length }))
+    .map((t) => {
+      const held = cells.filter((c) => c.owner === t.rosterId);
+      return { team: t, n: held.length, split: seasons.map((yr) => held.filter((c) => c.season === yr).length) };
+    })
     .sort((a, b) => b.n - a.n || a.team.name.localeCompare(b.team.name));
-  const maxTotal = Math.max(...totals.map((t) => t.n), 1);
   const mineFirst = [...teams].sort((a, b) => Number(b.rosterId === me) - Number(a.rosterId === me) || a.rank - b.rank);
   const baseline = seasons.length * rounds;
 
@@ -229,22 +232,7 @@ export default function PickBoard() {
 
       <SectionTitle aside={`${baseline} each to start`}>Picks held, {seasons[0]}–{seasons[seasons.length - 1]}</SectionTitle>
       <p className="mb-4 text-sm text-muted">{hoardLine(totals, baseline)}</p>
-      <ol className="space-y-2">
-        {totals.map(({ team, n }) => (
-          <li key={team.rosterId} className="flex items-center gap-3">
-            <Avatar src={team.avatar} name={team.name} size={24} />
-            <span className={`min-w-0 flex-1 text-sm leading-tight sm:w-44 sm:flex-none sm:truncate ${team.rosterId === me ? "font-bold" : "font-medium"}`}>{team.name}</span>
-            <span className="relative h-5 w-28 shrink-0 overflow-hidden rounded-full bg-rule/50 sm:w-auto sm:flex-1">
-              <span
-                className={`absolute inset-y-0 left-0 rounded-full ${n > baseline ? "bg-field" : n < baseline ? "bg-brick/80" : "bg-ink/40"}`}
-                style={{ width: `${(n / maxTotal) * 100}%` }}
-              />
-              <span aria-hidden className="absolute inset-y-0 border-l-2 border-dashed border-ink/40" style={{ left: `${(baseline / maxTotal) * 100}%` }} />
-            </span>
-            <span className="w-8 text-right font-display text-lg font-semibold">{n}</span>
-          </li>
-        ))}
-      </ol>
+      <PicksRings totals={totals} seasons={seasons} baseline={baseline} me={me} />
     </>
   );
 }
