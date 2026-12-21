@@ -5,7 +5,8 @@ import { POSITIONS as POS_ORDER, pickLabel } from "@/lib/format";
 import { fmtPts, fmtSigned, inSentence, useHistory, useTeams } from "@/lib/league";
 import { gradeRookies } from "@/lib/moves";
 import { useDraft, type Players } from "@/lib/sleeper";
-import type { SeasonInput } from "@/lib/stats";
+import { gradeDraft, type SeasonInput } from "@/lib/stats";
+import { DraftHeat } from "./draft-heat";
 
 const LIST_PREVIEW = 30;
 
@@ -87,6 +88,19 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
     pts: (r) => r.pts,
     poe: (r) => r.poe,
   });
+  // The board ranks by career points alone (no dynasty outlook), each pick against its slot at its position
+  const heat = gradeDraft(rows, new Map(rows.map((r) => [r.player_id, r.pts]))).rows.map((r) => ({
+    pick_no: r.pick_no,
+    round: r.round,
+    slot: meta.get(r.pick_no)?.draft_slot ?? ((r.pick_no - 1) % perRound) + 1,
+    pos: r.pos,
+    pts: r.pts,
+    poe: r.poe,
+    name: nameOf(r.pick_no, r.player_id),
+    manager: manager(r.roster_id).name,
+    mine: isMine(r.roster_id),
+    label: label(r),
+  }));
   const listed = showAll ? sorted : sorted.slice(0, LIST_PREVIEW);
 
   const pickLine = (r: (typeof rows)[number]) => (
@@ -116,6 +130,8 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
         up) plus his dynasty outlook: points per game over a waiver-level player, stretched over the next three seasons by age, team, injury and
         depth chart.
       </p>
+
+      <DraftHeat picks={heat} rounds={draft.settings.rounds} perRound={perRound} />
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
         <Card className="p-4 sm:p-5">
