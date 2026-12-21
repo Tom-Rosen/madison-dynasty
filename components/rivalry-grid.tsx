@@ -258,7 +258,7 @@ function Scorecard({ open, d, who }: { open: Open; d: Detail; who: (owner: strin
         {shown.map(({ g, me, opp, diff }) => (
           <li key={`${g.season}-${g.week}`} className="flex items-center gap-2">
             <span
-              className={`grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-bold ${diff > 0 ? "bg-field text-paper" : diff < 0 ? "bg-brick text-paper" : "bg-rule text-ink"}`}
+              className={`grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-semibold ${diff > 0 ? "bg-field text-paper" : diff < 0 ? "bg-brick text-paper" : "bg-rule text-ink"}`}
             >
               {diff > 0 ? "W" : diff < 0 ? "L" : "T"}
             </span>

@@ -53,7 +53,7 @@ export default function Transactions() {
           <select
             value={team ?? ""}
             onChange={(e) => pickTeam(e.target.value)}
-            className="min-h-11 max-w-[11rem] truncate rounded-full border border-rule bg-card px-3 text-sm font-semibold text-ink"
+            className="min-h-11 max-w-[11rem] truncate rounded-lg border border-rule bg-card px-3 text-sm font-semibold text-ink"
           >
             <option value="">All teams</option>
             {me != null && <option value={me}>Your team</option>}
@@ -122,7 +122,7 @@ const TONE_TEXT: Record<Tier["tone"], string> = { win: "text-field", even: "text
 function GradeBox({ tier, size = "lg" }: { tier: Tier; size?: "lg" | "sm" }) {
   const box = size === "lg" ? "h-12 w-12 text-2xl" : "h-9 w-9 text-lg";
   return (
-    <span className={`inline-grid shrink-0 place-items-center rounded-xl font-display font-bold ${box} ${TONE[tier.tone]}`} aria-label={`Grade ${tier.grade}`}>
+    <span className={`inline-grid shrink-0 place-items-center rounded-xl font-display font-semibold ${box} ${TONE[tier.tone]}`} aria-label={`Grade ${tier.grade}`}>
       {tier.grade}
     </span>
   );
@@ -169,7 +169,7 @@ function Leaderboard({ title, aside, rows, byRoster, me, summary, children }: {
           type="button"
           aria-expanded={all}
           onClick={() => setAll(!all)}
-          className="min-h-11 text-sm font-semibold text-brick underline-offset-4 hover:underline md:hidden"
+          className="min-h-11 text-sm font-semibold text-ink underline underline-offset-4 md:hidden"
         >
           {all ? "Show top five" : `Show all ${rows.length} teams`}
         </button>
@@ -282,7 +282,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
         <summary className="block cursor-pointer list-none px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="flex items-center justify-between gap-2 text-xs text-muted">
             <span>
-              <span className="smallcaps text-brick">Trade</span> · {date(t.created)} · Week {t.leg}
+              <span className="smallcaps text-ink">Trade</span> · {date(t.created)} · Week {t.leg}
             </span>
             <span aria-hidden className="text-base leading-none transition group-open:rotate-90">›</span>
           </span>
@@ -312,7 +312,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
                   <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={30} />
                   <span className="min-w-0">
                     <span className="block truncate font-semibold leading-tight">{team?.name}</span>
-                    <span className="smallcaps text-muted">receives</span>
+                    <span className="smallcaps text-muted">Receives</span>
                   </span>
                 </Link>
                 {side && (
@@ -328,7 +328,7 @@ function TradeCard({ t, byRoster, players, me, delay, grade, name }: {
                   {assets.map((a, i) => (
                     <AssetRow key={i} a={a} rid={rid} players={players} byRoster={byRoster} graded={!!side} />
                   ))}
-                  {!assets.length && <li className="text-sm text-muted italic">Nothing. A charitable donation.</li>}
+                  {!assets.length && <li className="text-sm text-muted">Nothing. A charitable donation.</li>}
                 </ul>
               </div>
             );
@@ -364,14 +364,14 @@ function AssetRow({ a, rid, players, byRoster, graded }: { a: Asset; rid: number
   if (a.kind === "faab")
     return (
       <li className="flex items-center gap-2.5">
-        <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] bg-field-soft text-[11px] font-bold text-field">$</span>
+        <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] bg-field-soft text-[11px] font-semibold text-field">$</span>
         <span className="font-medium">${a.amount} FAAB</span>
       </li>
     );
   const drafted = a.player ? players?.[a.player]?.n : undefined;
   return (
     <li className="flex items-center gap-2.5">
-      <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] border border-gold bg-gold-soft text-[11px] font-bold text-gold-ink">PICK</span>
+      <span className="inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] border border-gold bg-gold-soft text-[11px] font-semibold text-gold-ink">PICK</span>
       <span className="min-w-0">
         <span className="block font-medium">
           {a.season} Round {a.round}
@@ -408,7 +408,7 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
         <ul className="mt-1 space-y-0.5 text-sm">
           {adds.map((id) => (
             <li key={id} className="flex items-center gap-2">
-              <span className="w-3 font-bold text-field">+</span>
+              <span className="w-3 font-semibold text-field">+</span>
               <TeamLogo team={players?.[id]?.t} size={18} />
               <span className="truncate">{players?.[id]?.n ?? "Unknown player"}</span>
               <span className="text-xs text-muted">{players?.[id]?.p}</span>
@@ -416,7 +416,7 @@ function MoveRow({ t, team, players, grade, name }: { t: Transaction; team?: Tea
           ))}
           {drops.map((id) => (
             <li key={id} className="flex items-center gap-2 text-muted">
-              <span className="w-3 font-bold text-brick">−</span>
+              <span className="w-3 font-semibold text-brick">−</span>
               <TeamLogo team={players?.[id]?.t} size={18} />
               <span className="truncate">{players?.[id]?.n ?? "Unknown player"}</span>
               <span className="text-xs">{players?.[id]?.p}</span>

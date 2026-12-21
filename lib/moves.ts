@@ -266,7 +266,7 @@ const LINES: Record<TierKey, string[]> = {
   robbery: [
     "{W} walked in with a crowbar and left with the good stuff. {L} is still filing the police report.",
     "Somebody check on {L}. {W} took everything but the copper wiring.",
-    "This wasn’t a trade, it was a mugging with paperwork. Advantage {W}.",
+    "Call it a mugging with paperwork. Advantage {W}.",
     "{W} should be legally required to send {L} a fruit basket.",
     "The commissioner should look into this one. {W} got the keys to the franchise; {L} got a coupon.",
     "{L} hit accept like it was the terms and conditions. {W} read the fine print.",
@@ -279,7 +279,7 @@ const LINES: Record<TierKey, string[]> = {
     "{W} sold {L} a timeshare and {L} said thank you.",
   ],
   edge: [
-    "{W} nudged ahead on this one. Not a crime, just a slightly better haggle.",
+    "{W} nudged ahead on this one by haggling a little harder.",
     "Close, but {W} squeezed a little extra juice out of it.",
     "{W} by a nose. {L} can still call it fair at the bar.",
     "{W} wins on points, not by knockout. {L} keeps their dignity, mostly.",
@@ -311,7 +311,7 @@ const STORY_LINES: Record<Story, string[]> = {
   vets: [
     "{W} took the proven guys and let {L} keep the lottery tickets. So far the tickets aren’t scratching.",
     "Youth is overrated, says {W}, holding the better players. {L} is still waiting on upside.",
-    "{L} bet on potential. {W} bet on production. Production is winning.",
+    "{L} bet on potential and {W} bet on production, and so far production is winning.",
   ],
   split: [
     "Classic dynasty swap: {O} wants the trophy now, {Y} wants it in two years. Both can be right.",

@@ -34,7 +34,7 @@ export default function HallOfFamePage() {
               <>
                 <div className="absolute inset-x-0 top-0 h-1.5 bg-gold" aria-hidden />
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-display text-5xl font-black italic leading-none tracking-tight">{s.season}</h2>
+                  <h2 className="font-display text-5xl font-semibold italic leading-none tracking-tight">{s.season}</h2>
                   {bowl && <BowlLogo n={number} season={s.season} size={64} className="-mr-1 -mt-1 shrink-0" />}
                 </div>
                 {champ ? (
@@ -63,7 +63,7 @@ export default function HallOfFamePage() {
                   setOpen(open === s.season ? undefined : s.season);
                   if (open !== s.season) requestAnimationFrame(() => document.getElementById("badger-bowl")?.scrollIntoView({ behavior: "smooth", block: "start" }));
                 }}
-                className={`relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] transition hover:-translate-y-0.5 hover:border-gold ${open === s.season ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
+                className={`relative overflow-hidden rounded-2xl border bg-card p-5 text-left shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] transition-colors hover:border-gold ${open === s.season ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
               >
                 {body}
               </button>

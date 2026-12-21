@@ -45,7 +45,7 @@ const POS_STYLE: Record<string, string> = {
 export function PosChip({ pos, className = "" }: { pos: string; className?: string }) {
   return (
     <span
-      className={`inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] text-[11px] font-bold tracking-wide ${POS_STYLE[pos] ?? "bg-rule text-ink"} ${className}`}
+      className={`inline-grid h-6 w-9 shrink-0 place-items-center rounded-[5px] text-[11px] font-semibold tracking-wide ${POS_STYLE[pos] ?? "bg-rule text-ink"} ${className}`}
     >
       {pos}
     </span>
@@ -126,8 +126,8 @@ export function SectionTitle({ children, aside }: { children: ReactNode; aside?:
 
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="mb-6 animate-rise">
-      <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">{title}</h1>
+    <header className="mb-6">
+      <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">{title}</h1>
       {children && <div className="mt-2 max-w-prose text-muted">{children}</div>}
     </header>
   );
@@ -151,7 +151,7 @@ export function ErrorCard({ error }: { error: unknown }) {
       <p className="mx-auto mt-2 max-w-sm text-sm text-muted">
         We couldn’t load the league from Sleeper. It’s usually back within a minute, unlike your waiver claims.
       </p>
-      <button onClick={() => location.reload()} className="mt-4 min-h-11 rounded-full bg-ink px-6 text-sm font-semibold text-paper">
+      <button onClick={() => location.reload()} className="mt-4 min-h-11 rounded-lg bg-ink px-6 text-sm font-semibold text-paper">
         Try again
       </button>
       {error instanceof Error && (
@@ -207,7 +207,7 @@ export function SortButton<K extends string>({
       type="button"
       onClick={() => s.toggle(col, first)}
       // The after: layer is the tap target: at least 44px wide, centered, without widening narrow columns like "#"
-      className={`${stacked ? "flex w-full flex-col justify-end" : "-my-3 inline-flex uppercase tracking-[inherit]"} relative min-h-11 items-center gap-1 transition after:absolute after:inset-y-0 after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2 hover:text-ink ${active ? "text-ink" : ""} ${className}`}
+      className={`${stacked ? "flex w-full flex-col justify-end" : "-my-3 inline-flex"} relative min-h-11 items-center gap-1 transition-colors after:absolute after:inset-y-0 after:left-1/2 after:w-full after:min-w-11 after:-translate-x-1/2 hover:text-ink ${active ? "text-ink" : ""} ${className}`}
     >
       {children}
       {/* Phones are tight: only show the arrow once someone has picked a sort. */}
@@ -252,7 +252,7 @@ export function Segmented<T extends string | number>({
           aria-pressed={v === value}
           onClick={() => onChange(v)}
           className={`min-h-11 min-w-11 rounded-full px-4 transition ${display ? "font-display text-base" : "text-sm"} ${
-            v === value ? "bg-ink/10 font-bold text-ink" : "font-medium text-muted hover:text-ink"
+            v === value ? "bg-ink/10 font-semibold text-ink" : "font-medium text-muted hover:text-ink"
           } ${i === dividerAt ? "ml-1 border-l border-rule" : ""}`}
         >
           <TabLabel>{text}</TabLabel>

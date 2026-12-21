@@ -60,7 +60,7 @@ export function WeeklyChart({ owner }: { owner: string }) {
       <SectionTitle aside={`Above average ${above} of ${weeks.length} weeks`}>Week by week</SectionTitle>
       {picker}
       <div className="mb-2 flex gap-4 text-xs text-muted" aria-hidden>
-        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-brick/40 ring-1 ring-brick" />This team</span>
+        <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-sm bg-lake/40 ring-1 ring-lake" />This team</span>
         <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-muted" />League average</span>
       </div>
       <div ref={box}>
@@ -77,8 +77,8 @@ export function WeeklyChart({ owner }: { owner: string }) {
             <text x={playoffs + 4} y={PAD.t + 9} className="fill-gold-ink text-[11px]">Playoffs</text>
           </g>
         )}
-        <polygon points={area} fill="var(--color-brick)" fillOpacity="0.22" />
-        <polyline points={line("pts")} fill="none" stroke="var(--color-brick)" strokeWidth="2" strokeLinejoin="round" />
+        <polygon points={area} fill="var(--color-lake)" fillOpacity="0.22" />
+        <polyline points={line("pts")} fill="none" stroke="var(--color-lake)" strokeWidth="2" strokeLinejoin="round" />
         <polyline points={line("avg")} fill="none" stroke="var(--color-muted)" strokeWidth="1.5" strokeDasharray="5 4" />
         {weeks.map((w) => (
           <g key={w.week}>

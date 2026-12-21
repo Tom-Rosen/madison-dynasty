@@ -86,7 +86,7 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
       {me != null && <PathCard playoffs={playoffs} byRoster={byRoster} me={me} />}
 
       <section className="mb-10">
-        <SectionTitle aside={`Weeks ${playoffs.start}–${playoffs.start + maxRound(playoffs.winners) - 1} · tap a game for the box score`}>Championship bracket</SectionTitle>
+        <SectionTitle aside={<>Weeks {playoffs.start}–{playoffs.start + maxRound(playoffs.winners) - 1}<span className="hidden sm:inline"> · tap a game for the box score</span></>}>Championship bracket</SectionTitle>
         <Tree kind="winners" bracket={playoffs.winners} playoffs={playoffs} byRoster={byRoster} me={me} teams={teams} open={open} onSelect={select} />
         {detail("winners")}
       </section>
@@ -231,7 +231,7 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
 
   const side = (t: number | null, from: BracketFrom | undefined, pts: number | undefined, other: number | undefined) => {
     if (t == null) {
-      return <div className="flex min-h-11 items-center px-3 text-sm italic leading-snug text-muted">{from ? fromLabel(kind, from, bracket, name) : "TBD"}</div>;
+      return <div className="flex min-h-11 items-center px-3 text-sm leading-snug text-muted">{from ? fromLabel(kind, from, bracket, name) : "TBD"}</div>;
     }
     const team = byRoster.get(t);
     const ahead = pts != null && other != null && pts > other;
@@ -244,12 +244,12 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
     return (
       <div className={`flex min-h-11 items-center gap-2.5 px-3 py-1.5 ${t === me ? "bg-gold-soft/70" : ""}`}>
         <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={26} />
-        <span className={`min-w-0 flex-1 truncate ${ahead ? "font-bold" : "font-medium"}`}>{team?.name ?? `Team ${t}`}</span>
-        {bye && <span className="smallcaps shrink-0 text-[10px] text-muted">bye</span>}
+        <span className={`min-w-0 flex-1 truncate ${ahead ? "font-semibold" : "font-medium"}`}>{team?.name ?? `Team ${t}`}</span>
+        {bye && <span className="smallcaps shrink-0 text-[11px] text-muted">Bye</span>}
         {tag && (
           <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-paper" : "bg-brick-soft text-brick"}`}>{tag}</span>
         )}
-        <Flash value={pts} className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>
+        <Flash value={pts} className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-semibold" : "text-muted"}`}>
           {pts != null ? fmtPts(pts) : ""}
         </Flash>
       </div>
@@ -274,7 +274,7 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
       data-game={`${kind}-${match.m}`}
       aria-label={`${matchLabel(kind, match, last, teams)}: ${name(match.t1!)} vs ${name(match.t2!)}. Show box score`}
       onClick={() => onSelect({ kind, m: match.m })}
-      className={`${shell} transition hover:-translate-y-0.5 hover:border-gold ${selected ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
+      className={`${shell} transition-colors hover:border-gold ${selected ? "border-gold ring-2 ring-gold/40" : "border-rule"}`}
     >
       {body}
     </button>
@@ -310,7 +310,7 @@ function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }
     <article id="playoff-game" aria-labelledby="playoff-game-title" className="animate-rise mt-5 scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
       <header className="flex items-start justify-between gap-3">
         <div>
-          <h3 id="playoff-game-title" tabIndex={-1} className="scroll-mt-6 font-display text-3xl font-black italic leading-none tracking-tight">
+          <h3 id="playoff-game-title" tabIndex={-1} className="scroll-mt-6 font-display text-3xl font-semibold italic leading-none tracking-tight">
             {label}
           </h3>
           <p className="mt-1.5 flex items-center gap-2 text-sm text-muted">
@@ -334,7 +334,7 @@ function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }
                   Team page
                 </Link>
               </div>
-              <span className={`font-display text-3xl tabular-nums sm:text-4xl ${i === 0 ? "font-black" : "font-semibold text-muted"}`}>{fmtPts(s.pts)}</span>
+              <span className={`font-display text-3xl tabular-nums sm:text-4xl ${i === 0 ? "font-semibold" : "font-semibold text-muted"}`}>{fmtPts(s.pts)}</span>
             </li>
           );
         })}
@@ -357,7 +357,7 @@ function GameDetail({ kind, match, bracket, playoffs, byRoster, teams, onClose }
         <p className="mt-3 text-xs text-muted">NFL stats from Sleeper for week {week}{live ? ", updating every 10 minutes while the games are on" : ""}.</p>
       </section>
       {/* The panel is long on a phone: a way out at the bottom too */}
-      <button type="button" onClick={onClose} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rule px-4 text-sm font-semibold hover:border-ink">
+      <button type="button" onClick={onClose} className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-rule px-4 text-sm font-semibold hover:border-ink">
         <span aria-hidden>‹</span> Back to the bracket
       </button>
     </article>
@@ -436,7 +436,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
   return (
     <section
       aria-label="Your playoff path"
-      className={`relative mb-8 animate-rise overflow-hidden rounded-2xl bg-[#21522c] text-white shadow-[0_18px_40px_-24px_rgba(23,21,15,0.8)]`}
+      className={`relative mb-8 overflow-hidden rounded-2xl bg-[#21522c] text-white shadow-[0_18px_40px_-24px_rgba(23,21,15,0.8)]`}
     >
       {/* a football field, white lines on turf, that heats up in the site's black, red and cream under the hand */}
       <HeatMap shape="Gridiron" soft={15} colors="Night" rest={[255, 255, 255]} restOpacity={0.14} className="p-5 sm:p-6">
@@ -447,7 +447,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
             {tone === "toilet" ? "Toilet Bowl" : path.state === "done" ? "Final result" : "Still alive"}
           </div>
         </div>
-        <h2 className="relative mt-4 font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{headline}</h2>
+        <h2 className="relative mt-4 font-display text-2xl font-semibold italic leading-tight [overflow-wrap:anywhere]">{headline}</h2>
         {score && score.mine != null && (
           <div className="relative mt-3 flex items-baseline gap-3 font-display text-4xl font-semibold tabular-nums">
             <Flash value={score.mine} className="px-1 -mx-1">{fmtPts(score.mine)}</Flash>

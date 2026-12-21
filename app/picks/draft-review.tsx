@@ -162,7 +162,7 @@ export function DraftReview({ season, seasons, players }: { season: SeasonInput;
                     <p className="mt-1 text-sm text-muted">{verdict(t.grade, t.rid, season.season)}</p>
                   </div>
                   <div
-                    className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl font-display text-2xl font-black ${
+                    className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl font-display text-2xl font-semibold ${
                       t.grade[0] === "A" ? "bg-field text-paper" : t.grade[0] === "D" ? "bg-brick text-paper" : t.grade[0] === "C" ? "bg-gold-soft text-ink" : "bg-rule text-ink"
                     }`}
                     aria-label={`Grade ${t.grade}`}

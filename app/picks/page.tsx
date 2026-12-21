@@ -95,11 +95,11 @@ export default function PickBoard() {
                         <li key={c.round}>
                           <Link
                             href={`/team/${c.owner}`}
-                            className={`inline-flex min-h-11 items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-sm ${
+                            className={`inline-flex min-h-11 items-center gap-2 rounded-md border py-1 pl-1.5 pr-3 text-sm ${
                               mine ? "border-field bg-field text-paper" : "border-gold/60 bg-gold-soft"
                             }`}
                           >
-                            <span className="font-bold">R{c.round}</span>
+                            <span className="font-semibold">R{c.round}</span>
                             <span aria-hidden className={mine ? "text-paper/70" : "text-muted"}>→</span>
                             <Avatar src={owner?.avatar ?? null} name={owner?.name ?? "?"} size={22} />
                             <span className="font-semibold">{mine ? "You" : owner?.name}</span>
@@ -111,7 +111,7 @@ export default function PickBoard() {
                 )}
                 <p className="mt-1.5 text-sm text-muted">
                   {kept.length === roundList.length
-                    ? `Kept all ${roundList.length}.`
+                    ? `Kept all ${roundList.length}`
                     : kept.length
                       ? `Kept ${kept.join(", ")}.`
                       : "Kept none of them."}
@@ -141,8 +141,8 @@ export default function PickBoard() {
                       {held.map((c) => {
                         const from = c.original !== t.rosterId ? byRoster.get(c.original) : undefined;
                         return (
-                          <li key={`${c.round}-${c.original}`} className={`rounded-full border px-3 py-1.5 text-sm ${from ? "border-gold/60 bg-gold-soft" : "border-rule bg-paper"}`}>
-                            <span className="font-bold">R{c.round}</span>
+                          <li key={`${c.round}-${c.original}`} className={`rounded-md border px-3 py-1.5 text-sm ${from ? "border-gold/60 bg-gold-soft" : "border-rule bg-paper"}`}>
+                            <span className="font-semibold">R{c.round}</span>
                             {from && <span className="text-muted"> from {from.name}</span>}
                           </li>
                         );
@@ -205,7 +205,7 @@ export default function PickBoard() {
                         <Link
                           href={`/team/${c.owner}`}
                           title={`${season} round ${r}: owned by ${owner?.name}`}
-                          className={`mx-auto flex w-fit items-center gap-1.5 rounded-full border p-1 transition hover:-translate-y-px sm:w-full sm:max-w-[9rem] sm:rounded-lg sm:px-2 ${
+                          className={`mx-auto flex w-fit items-center gap-1.5 rounded-md border p-1 transition-colors sm:w-full sm:max-w-[9rem] sm:rounded-lg sm:px-2 ${
                             mine ? "border-field bg-field text-paper" : "border-gold/60 bg-gold-soft"
                           }`}
                         >
@@ -215,7 +215,7 @@ export default function PickBoard() {
                       ) : (
                         <span
                           title={`${season} round ${r}: kept by ${t.name}`}
-                          className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[11px] font-bold ${mine ? "bg-field text-paper" : "text-muted"}`}
+                          className={`mx-auto grid h-8 w-8 place-items-center rounded-full text-[11px] font-semibold ${mine ? "bg-field text-paper" : "text-muted"}`}
                         >
                           {mine ? <span aria-hidden>You</span> : <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-muted" />}
                           <span className="sr-only">Kept by {t.name}</span>

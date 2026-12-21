@@ -59,7 +59,7 @@ export function Shell({ children }: { children: ReactNode }) {
       />
       <a
         href="#main"
-        className="sr-only z-50 rounded-full bg-ink text-sm font-semibold text-paper focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2"
+        className="sr-only z-50 rounded-lg bg-ink text-sm font-semibold text-paper focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:px-4 focus:py-2"
       >
         Skip to content
       </a>
@@ -70,16 +70,16 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
           <button
             onClick={signOut}
-            className="group relative flex min-w-0 items-center gap-2 rounded-full border border-rule bg-card py-1 pl-1 pr-3 text-xs transition before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:border-ink"
+            className="group relative flex min-w-0 items-center gap-2 rounded-lg border border-rule bg-card py-1 pl-1 pr-3 text-xs transition before:absolute before:-inset-y-2 before:inset-x-0 before:content-[''] hover:border-ink"
             aria-label={`Signed in as ${myTeam?.name ?? (me ? "my team" : "guest")}. Switch team`}
           >
             {myTeam ? <Avatar src={myTeam.avatar} name={myTeam.name} size={22} /> : <span className="grid h-[22px] w-[22px] place-items-center rounded-full bg-rule text-muted" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg></span>}
             <span className="max-w-[9rem] truncate font-semibold">{myTeam?.name ?? (me ? "My team" : "Guest")}</span>
-            <span className="text-muted group-hover:text-brick">· switch</span>
+            <span className="text-muted group-hover:text-ink">· switch</span>
           </button>
         </div>
         <div className="mx-auto flex max-w-5xl items-end justify-between gap-6 px-4 pb-3 pt-2 sm:px-6">
-          <Link href="/" className="font-display text-3xl font-black italic leading-none tracking-tight sm:text-4xl">
+          <Link href="/" className="font-display text-3xl font-semibold italic leading-none tracking-tight sm:text-4xl">
             Madison Dynasty
           </Link>
           <nav className="glass-host hidden gap-1 lg:flex" aria-label="Main">
@@ -89,7 +89,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 key={n.href}
                 href={n.href}
                 aria-current={n.match ? "page" : undefined}
-                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition ${n.match ? "bg-ink/10 font-bold text-ink" : "font-medium text-ink/70 hover:text-ink"}`}
+                className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm transition ${n.match ? "bg-ink/10 font-semibold text-ink" : "font-medium text-ink/70 hover:text-ink"}`}
               >
                 <TabLabel>{n.label}</TabLabel>
               </Link>
@@ -98,7 +98,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
               </header>
 
-      <main id="main" tabIndex={-1} className="mx-2 my-3 mb-24 max-w-5xl bg-[rgb(18_18_18/0.88)] flex-1 rounded-2xl border border-rule px-4 pb-10 pt-6 shadow-2xl sm:mx-auto sm:my-8 sm:w-full sm:px-6 sm:pt-10 lg:mb-8 lg:pb-16">{children}</main>
+      <main id="main" tabIndex={-1} className="mx-2 my-3 mb-24 max-w-5xl liquid-glass relative flex-1 rounded-2xl px-4 pb-10 pt-6 sm:mx-auto sm:my-8 sm:w-full sm:px-6 sm:pt-10 lg:mb-8 lg:pb-16">{children}</main>
 
       {/* Phone and tablet tab bar */}
       <nav
@@ -113,7 +113,7 @@ export function Shell({ children }: { children: ReactNode }) {
               href={n.href}
               aria-current={n.match ? "page" : undefined}
               // 11px is the floor; seven tabs fit a phone only with short labels
-              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 text-[11px] tracking-tight transition ${n.match ? "font-bold text-brick" : "font-medium text-muted"}`}
+              className={`flex min-w-0 flex-1 flex-col items-center gap-0.5 whitespace-nowrap py-2.5 text-[11px] transition ${n.match ? "font-semibold text-ink" : "font-medium text-muted"}`}
             >
               {n.icon}
               <TabLabel>{n.label}</TabLabel>

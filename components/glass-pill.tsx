@@ -18,12 +18,12 @@ type Box = { l: number; r: number; t: number; b: number };
 const EDGES = ["l", "r", "t", "b"] as const;
 const box = (el: HTMLElement): Box => ({ l: el.offsetLeft, r: el.offsetLeft + el.offsetWidth, t: el.offsetTop, b: el.offsetTop + el.offsetHeight });
 
-/** A tab's label, over an invisible bold copy that holds its width, so bolding the chosen tab moves nothing. */
+/** A tab's label, over an invisible semibold copy that holds its width, so the chosen tab's weight moves nothing. */
 export function TabLabel({ children }: { children: ReactNode }) {
   return (
     <span className="inline-grid justify-items-center">
       <span className="col-start-1 row-start-1">{children}</span>
-      <span aria-hidden className="invisible col-start-1 row-start-1 font-bold">
+      <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
         {children}
       </span>
     </span>

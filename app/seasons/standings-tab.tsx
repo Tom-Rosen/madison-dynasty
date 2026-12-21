@@ -78,9 +78,9 @@ export function SeasonStandings({ season }: { season: SeasonInput }) {
                 <td className="hidden py-2.5 pr-2 text-right text-muted tabular-nums sm:table-cell">{fmtPts(r.pa)}</td>
                 <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
                   {r.place === 1 ? (
-                    <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-paper">Champion</span>
+                    <span className="rounded-md bg-gold px-2 py-0.5 text-xs font-semibold text-paper">Champion</span>
                   ) : r.place === teams ? (
-                    <span className="rounded-full bg-brick px-2 py-0.5 text-xs font-bold text-paper">Last</span>
+                    <span className="rounded-md bg-brick px-2 py-0.5 text-xs font-semibold text-paper">Last</span>
                   ) : r.place ? (
                     <span className="font-semibold">{ordinal(r.place)}</span>
                   ) : (

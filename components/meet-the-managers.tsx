@@ -102,7 +102,7 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
         <div className="flex items-center gap-4">
           <Avatar src={team.avatar} name={info.name} size={88} className="shrink-0 ring-2 ring-gold ring-offset-2 ring-offset-card" />
           <div className="min-w-0">
-            <h3 className="font-display text-4xl font-black leading-none tracking-tight sm:text-5xl">{info.name}</h3>
+            <h3 className="font-display text-4xl font-semibold leading-none tracking-tight sm:text-5xl">{info.name}</h3>
             {info.nickname && <p className="mt-1 font-display text-lg italic text-gold-ink">“{info.nickname}”</p>}
             <p className="mt-1 text-sm text-muted">
               {info.title && <span className="smallcaps mr-1.5 text-brick">{info.title}</span>}
@@ -130,11 +130,11 @@ function ManagerDossier({ info, team, owner }: { info: ManagerInfo; team: Team; 
           ))}
           {c.lasts.map((s) => (
             <figure key={s} className="flex h-[84px] w-[84px] flex-col items-center justify-center rounded-full border-2 border-brick bg-brick-soft text-center leading-tight">
-              <span className="font-display text-xl font-black text-brick">{s}</span>
-              <figcaption className="smallcaps tracking-wide text-brick">Last place</figcaption>
+              <span className="font-display text-xl font-semibold text-brick">{s}</span>
+              <figcaption className="smallcaps text-brick">Last place</figcaption>
             </figure>
           ))}
-          {!c.titles.length && !c.lasts.length && <p className="text-sm italic text-muted">The trophy case is empty. For now.</p>}
+          {!c.titles.length && !c.lasts.length && <p className="text-sm text-muted">The trophy case is empty. For now.</p>}
         </div>
       </header>
 
@@ -350,7 +350,7 @@ function Tile({ label, value, note, tone = "", small }: { label: string; value: 
   return (
     <div className="min-w-0 border-b border-r border-rule bg-card p-3">
       <dt className="smallcaps text-muted">{label}</dt>
-      <dd className={`mt-0.5 font-display font-bold leading-tight ${small ? "text-lg" : "text-2xl tabular-nums"} ${tone}`}>{value}</dd>
+      <dd className={`mt-0.5 font-display font-semibold leading-tight ${small ? "text-lg" : "text-2xl tabular-nums"} ${tone}`}>{value}</dd>
       {note && <dd className="mt-0.5 text-xs leading-snug text-muted">{note}</dd>}
     </div>
   );

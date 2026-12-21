@@ -53,11 +53,11 @@ export function BowlRecap({ bowl, n, who, players, id }: { bowl: Bowl; n: number
   const story = bowlStory(bowl, n, (rid) => who(rid).name, name);
   const { winner: w, loser: l } = bowl;
   return (
-    <article id={id} className="animate-rise scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
+    <article id={id} className="scroll-mt-6 rounded-2xl border border-rule bg-card p-4 shadow-[0_1px_0_rgba(23,21,15,0.04),0_8px_24px_-16px_rgba(23,21,15,0.25)] sm:p-6">
       <header className="flex items-center gap-4 sm:gap-6">
         <BowlLogo n={n} season={bowl.season} size={104} className="shrink-0 animate-stamp sm:h-32 sm:w-32" />
         <div className="min-w-0">
-          <h2 className="font-display text-4xl font-black italic leading-none tracking-tight sm:text-5xl" style={{ color: bowlInk(n) }}>
+          <h2 className="font-display text-4xl font-semibold italic leading-none tracking-tight sm:text-5xl" style={{ color: bowlInk(n) }}>
             Badger Bowl {roman(n)}
           </h2>
           <p className="mt-2 text-sm text-muted">The {bowl.season} championship, week {bowl.week}</p>
@@ -75,7 +75,7 @@ export function BowlRecap({ bowl, n, who, players, id }: { bowl: Bowl; n: number
                 {i === 0 && <span className="font-semibold text-gold-ink"> · Champion</span>}
               </div>
             </div>
-            <span className={`font-display text-3xl tabular-nums sm:text-4xl ${i === 0 ? "font-black" : "font-semibold text-muted"}`}>{fmtPts(s.pts)}</span>
+            <span className={`font-display text-3xl tabular-nums sm:text-4xl ${i === 0 ? "font-semibold" : "font-semibold text-muted"}`}>{fmtPts(s.pts)}</span>
           </li>
         ))}
       </ol>
@@ -90,9 +90,9 @@ export function BowlRecap({ bowl, n, who, players, id }: { bowl: Bowl; n: number
           <div className="smallcaps text-gold-ink">Game MVP</div>
           <div className="mt-2 flex items-center gap-2">
             <TeamLogo team={stats?.[bowl.mvp.id]?.team ?? players[bowl.mvp.id]?.t} size={28} />
-            <span className="min-w-0 truncate font-display text-xl font-bold">{name(bowl.mvp.id)}</span>
+            <span className="min-w-0 truncate font-display text-xl font-semibold">{name(bowl.mvp.id)}</span>
           </div>
-          <div className="mt-1 font-display text-4xl font-black tabular-nums">{fmtPts(bowl.mvp.pts)}</div>
+          <div className="mt-1 font-display text-4xl font-semibold tabular-nums">{fmtPts(bowl.mvp.pts)}</div>
           <div className="text-xs text-muted">points for {who(w.rid).name}</div>
           {stats && <div className="mt-2 border-t border-gold/40 pt-2 text-sm">{statLine(bowl.mvp.pos, stats[bowl.mvp.id]?.stats)}</div>}
         </aside>
@@ -120,7 +120,7 @@ export function Lineup({ side, m, mvp, name, players, stats, live = false }: { s
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-3 border-b border-rule pb-1.5">
         <span className="truncate font-semibold">{m.name}</span>
-        <span className="font-display text-xl font-bold tabular-nums">{fmtPts(side.pts)}</span>
+        <span className="font-display text-xl font-semibold tabular-nums">{fmtPts(side.pts)}</span>
       </div>
       <ol className="divide-y divide-rule/70">
         {side.starters.map((p) => {
@@ -130,9 +130,9 @@ export function Lineup({ side, m, mvp, name, players, stats, live = false }: { s
               <span className="smallcaps w-8 shrink-0 text-muted">{SLOT[p.slot ?? ""] ?? p.slot}</span>
               <TeamLogo team={st?.team ?? players[p.id]?.t} />
               <span className="min-w-0 flex-1">
-                <span className={`block truncate ${p.id === mvp ? "font-bold" : "font-medium"}`}>
+                <span className={`block truncate ${p.id === mvp ? "font-semibold" : "font-medium"}`}>
                   {name(p.id)}
-                  {p.id === mvp && <span className="smallcaps ml-1.5 text-[10px] text-gold-ink">MVP</span>}
+                  {p.id === mvp && <span className="smallcaps ml-1.5 text-[11px] text-gold-ink">MVP</span>}
                 </span>
                 <span className="block text-xs leading-snug text-muted">
                   {stats ? (

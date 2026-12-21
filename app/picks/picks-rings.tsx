@@ -110,9 +110,9 @@ export function PicksRings({ totals, seasons, baseline, me }: { totals: Total[];
                 strokeLinecap="round"
                 style={{ opacity: shown ? 1 : 0, transition: `opacity 400ms ${600 + i * 70}ms` }}
               />
-              <text x={C - 10} y={C - r} dy="0.35em" textAnchor="end" className={`text-[11px] ${mine ? "fill-ink font-bold" : "fill-muted font-medium"}`}>
+              <text x={C - 10} y={C - r} dy="0.35em" textAnchor="end" className={`text-[11px] ${mine ? "fill-ink font-semibold" : "fill-muted font-medium"}`}>
                 {team.name.length > 22 ? `${team.name.slice(0, 21)}…` : team.name}
-                <tspan dx="6" className="fill-ink font-bold tabular-nums">{n}</tspan>
+                <tspan dx="6" className="fill-ink font-semibold tabular-nums">{n}</tspan>
               </text>
             </g>
           );

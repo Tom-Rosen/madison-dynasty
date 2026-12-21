@@ -27,10 +27,10 @@ export function ManagerFile({ ownerId }: { ownerId: string }) {
       <SectionTitle aside={`${c.years.length} ${c.years.length === 1 ? "season" : "seasons"} on Sleeper`}>Career</SectionTitle>
       <div className="flex flex-wrap gap-1.5">
         {c.titles.map((s) => (
-          <span key={s} className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Champion {s}</span>
+          <span key={s} className="rounded-md bg-gold px-2.5 py-1 text-xs font-semibold text-ink">Champion {s}</span>
         ))}
         {c.lasts.map((s) => (
-          <span key={s} className="rounded-full bg-brick px-2.5 py-1 text-xs font-bold text-paper">Last place {s}</span>
+          <span key={s} className="rounded-md bg-brick px-2.5 py-1 text-xs font-semibold text-paper">Last place {s}</span>
         ))}
         {!c.titles.length && !c.lasts.length && <p className="text-sm text-muted">No hardware yet, good or bad. The cabinet is waiting.</p>}
       </div>

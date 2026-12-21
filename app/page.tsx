@@ -59,13 +59,13 @@ export default function News() {
                   href={`/team/${t.rosterId}`}
                   className={`grid grid-cols-[2rem_1fr_auto] items-center gap-x-3 border-b border-rule/70 px-4 py-3 transition last:border-0 hover:bg-paper/70 sm:grid-cols-[2.5rem_1fr_5rem_6rem_6rem] sm:px-6 ${t.rosterId === me ? "bg-gold-soft/70 hover:bg-gold-soft" : ""}`}
                 >
-                  <span className={`font-display text-2xl font-bold italic ${t.rank <= 3 ? "text-brick" : "text-muted"}`}>{t.rank}</span>
+                  <span className={`font-display text-2xl font-semibold italic ${t.rank <= 3 ? "text-ink" : "text-muted"}`}>{t.rank}</span>
                   <span className="flex min-w-0 items-center gap-3">
                     <Avatar src={t.avatar} name={t.name} size={38} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="truncate font-semibold">{t.name}</span>
-                        {t.rosterId === me && <span className="smallcaps shrink-0 rounded bg-ink px-1.5 py-0.5 text-[9px] text-paper">You</span>}
+                        {t.rosterId === me && <span className="smallcaps shrink-0 rounded bg-ink px-1.5 py-0.5 text-[11px] text-paper">You</span>}
                       </span>
                       <span className="mt-1 block h-1 overflow-hidden rounded-full bg-rule/60" aria-hidden>
                         <span className="block h-full rounded-full bg-field/70" style={{ width: `${(t.pf / maxPf) * 100}%` }} />
@@ -172,13 +172,13 @@ function MyTeamCard({
   return (
     <Link
       href={`/team/${team.rosterId}`}
-      className="group relative mb-6 block animate-rise overflow-hidden rounded-2xl bg-field p-5 text-paper shadow-[0_18px_40px_-24px_rgba(31,74,54,0.9)] sm:p-6"
+      className="group relative mb-6 block overflow-hidden rounded-2xl bg-field p-5 text-paper shadow-[0_18px_40px_-24px_rgba(31,74,54,0.9)] sm:p-6"
     >
       <div aria-hidden className="absolute inset-0 opacity-[0.12] [background:repeating-linear-gradient(90deg,#fff_0_1px,transparent_1px_10%)]" />
       <div className="relative flex items-center gap-4">
         <Avatar src={team.avatar} name={team.name} size={56} className="ring-2 ring-paper/40" />
         <div className="min-w-0 flex-1">
-          <div className="font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{team.name}</div>
+          <div className="font-display text-2xl font-semibold italic leading-tight [overflow-wrap:anywhere]">{team.name}</div>
           <div className="text-sm text-paper/80">
             Your team · {ordinal(team.rank)} at {record(team)}
           </div>

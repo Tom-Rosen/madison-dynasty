@@ -72,7 +72,7 @@ function Story({ h, lead = false }: { h: Headline; lead?: boolean }) {
       <p className="smallcaps mt-3 text-muted">
         {h.tag}
         {h.href && (
-          <span aria-hidden className="ml-1.5 inline-block text-brick transition-transform group-hover:translate-x-0.5">
+          <span aria-hidden className="ml-1.5 inline-block text-muted transition-transform group-hover:translate-x-0.5">
             →
           </span>
         )}

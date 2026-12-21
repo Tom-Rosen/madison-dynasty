@@ -100,7 +100,7 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
         id === "0" ? (
           <li key={i} className="flex items-center gap-3 py-2.5 text-muted">
             <span className="smallcaps w-8">{SLOT_LABEL[slots[i]] ?? slots[i]}</span>
-            <span className="italic">Empty slot</span>
+            <span className="text-muted">Empty slot</span>
           </li>
         ) : (
           <PlayerRow key={id} id={id} players={players} slot={SLOT_LABEL[slots[i]] ?? slots[i]} />
@@ -112,16 +112,16 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
   return (
     <>
       {/* Team header */}
-      <header className={embedded ? "mb-6" : "mb-8 animate-rise"}>
+      <header className={embedded ? "mb-6" : "mb-8"}>
         {!embedded && (
         <div className="flex items-center gap-4 sm:gap-6">
           <Avatar src={team.avatar} name={team.name} size={76} className="ring-4 ring-card" />
           <div className="min-w-0">
-            <h1 className="font-display text-3xl font-bold leading-tight tracking-tight break-words sm:text-5xl">{team.name}</h1>
+            <h1 className="font-display text-3xl font-semibold leading-tight tracking-tight break-words sm:text-5xl">{team.name}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">
               <span>@{team.owner}</span>
               <span aria-hidden>·</span>
-              <span className="font-semibold text-brick">
+              <span className="font-semibold text-ink">
                 {/* Once the regular season is over, rank is a playoff seed, not a finish */}
                 {ordinal(team.rank)} {Number(league.settings.last_scored_leg ?? 0) >= Number(league.settings.playoff_week_start ?? 15) - 1 ? "seed" : "place"}
               </span>
@@ -143,7 +143,7 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
               </dt>
               <dd className="font-display text-lg font-semibold sm:text-2xl">{v}</dd>
               {chips[k] && (
-                <dd className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${TONE[chips[k].tone]}`}>
+                <dd className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${TONE[chips[k].tone]}`}>
                   <span aria-hidden>{chips[k].text}</span>
                   <span className="sr-only">{chips[k].full}</span>
                 </dd>
@@ -151,7 +151,7 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-[11px] text-muted">Chips compare with the league average.</p>
+        <p className="mt-2 text-[11px] text-muted">Chips compare with the league average</p>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {counts.map(([pos, n]) => (
             <span key={pos}>
@@ -201,7 +201,7 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
                               key={`${c.round}-${c.original}`}
                               className={`rounded-lg border px-2 py-1 text-xs ${via ? "border-gold/50 bg-gold-soft" : "border-rule bg-paper"}`}
                             >
-                              <span className="font-bold">R{c.round}</span>
+                              <span className="font-semibold">R{c.round}</span>
                               {via && <span className="text-muted"> via {via.name}</span>}
                             </li>
                           );
