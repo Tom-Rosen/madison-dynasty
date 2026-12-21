@@ -58,6 +58,23 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
   const owned = picks.cells?.filter((c) => c.owner === rosterId) ?? [];
   const owed = picks.cells?.filter((c) => c.original === rosterId && c.owner !== rosterId) ?? [];
   const isMine = me === rosterId;
+  // League averages, for the chips under each stat
+  const all = [...byRoster.values()];
+  const avg = (ns: number[]) => ns.reduce((a, n) => a + n, 0) / ns.length;
+  const leaguePf = avg(all.map((t) => t.pf));
+  const leaguePa = avg(all.map((t) => t.pa));
+  const leagueAges = players ? all.map((t) => shape(t.roster.players ?? []).age).filter((a): a is number => a != null) : [];
+  const leagueAge = leagueAges.length ? avg(leagueAges) : null;
+  const pct = (v: number, base: number) => Math.round(((v - base) / base) * 100);
+  const arrow = (n: number) => (n === 0 ? "avg" : `${n > 0 ? "▲" : "▼"} ${Math.abs(n)}%`);
+  // tone: good (green), bad (red) or plain; PA and age are neither good nor bad on their own
+  const chips: Record<string, { text: string; full: string; tone: "good" | "bad" | "plain" } | undefined> = {
+    PF: leaguePf ? { text: arrow(pct(team.pf, leaguePf)), full: `${Math.abs(pct(team.pf, leaguePf))}% ${team.pf >= leaguePf ? "above" : "below"} the league average`, tone: team.pf >= leaguePf ? "good" : "bad" } : undefined,
+    PA: leaguePa ? { text: arrow(pct(team.pa, leaguePa)), full: `${Math.abs(pct(team.pa, leaguePa))}% ${team.pa >= leaguePa ? "above" : "below"} the league average`, tone: "plain" } : undefined,
+    "Avg age": age != null && leagueAge != null ? { text: `${age >= leagueAge ? "+" : "−"}${Math.abs(age - leagueAge).toFixed(1)}y`, full: `${Math.abs(age - leagueAge).toFixed(1)} years ${age >= leagueAge ? "older" : "younger"} than the league average`, tone: "plain" } : undefined,
+  };
+  const TONE = { good: "bg-field-soft text-field", bad: "bg-brick-soft text-brick", plain: "bg-ink/10 text-muted" };
+
   // Scouting a rival: how this roster differs from yours, for sizing up a trade
   const myTeam = me != null && !isMine ? byRoster.get(me) : undefined;
   const versus = (() => {
@@ -124,10 +141,17 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
                 <abbr title={full} className="no-underline">{k}</abbr>
               </dt>
               <dd className="font-display text-lg font-semibold sm:text-2xl">{v}</dd>
+              {chips[k] && (
+                <dd className={`mt-1 inline-block rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${TONE[chips[k].tone]}`}>
+                  <span aria-hidden>{chips[k].text}</span>
+                  <span className="sr-only">{chips[k].full}</span>
+                </dd>
+              )}
             </div>
           ))}
         </dl>
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <p className="mt-2 text-[11px] text-muted">Chips compare with the league average.</p>
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           {counts.map(([pos, n]) => (
             <span key={pos}>
               <span className="font-semibold text-ink">{n}</span> {pos}
