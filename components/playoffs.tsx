@@ -108,8 +108,9 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
 
 const maxRound = (b: BracketMatch[]) => Math.max(1, ...b.map((m) => m.r));
 
-// Tree geometry, in px: narrowest column (phones scroll sideways below this), gap between columns where the
-// connectors run, and height per leaf row
+// Tree geometry at the default 16px text size: narrowest column (phones scroll sideways below this), gap between
+// columns where the connectors run, and height per leaf row. Scaled by the root font size, so larger text settings
+// grow the bracket with the cards instead of overlapping them.
 const MIN_COL = 236;
 const GAP = 44;
 const ROW = 128;
@@ -130,19 +131,25 @@ function Tree(props: TreeProps) {
   const { kind, bracket, playoffs } = props;
   const last = maxRound(bracket);
   const { nodes, rows, cols, side } = useMemo(() => bracketTree(bracket), [bracket]);
-  // Columns stretch to fill the page, down to MIN_COL
+  // Columns stretch to fill the page, down to the minimum column
   const [avail, setAvail] = useState(0);
+  const [scale, setScale] = useState(1);
   const measure = useCallback((el: HTMLDivElement | null) => {
     if (!el) return;
-    const ro = new ResizeObserver(() => setAvail(el.clientWidth));
+    const read = () => {
+      setAvail(el.clientWidth);
+      setScale((parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) / 16);
+    };
+    const ro = new ResizeObserver(read);
     ro.observe(el);
-    setAvail(el.clientWidth);
+    read();
     return () => ro.disconnect();
   }, []);
-  const COL = Math.max(MIN_COL, Math.floor((avail - (cols - 1) * GAP) / cols) || MIN_COL);
-  const width = cols * COL + (cols - 1) * GAP;
-  const height = rows * ROW;
-  const x = (col: number) => col * (COL + GAP);
+  const gap = GAP * scale, row = ROW * scale, minCol = MIN_COL * scale;
+  const COL = Math.max(minCol, Math.floor((avail - (cols - 1) * gap) / cols) || minCol);
+  const width = cols * COL + (cols - 1) * gap;
+  const height = rows * row;
+  const x = (col: number) => col * (COL + gap);
   const at = new Map(nodes.map((n) => [n.match.m, n]));
   const card = (m: BracketMatch) => <MatchCard {...props} match={m} last={last} />;
 
@@ -151,7 +158,7 @@ function Tree(props: TreeProps) {
       {/* Scrolls sideways on phones; the bracket keeps its shape instead of reflowing */}
       <div ref={measure} className="-mx-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
         <div style={{ width }} className="relative">
-          <div className="mb-3 flex" style={{ gap: GAP }}>
+          <div className="mb-3 flex" style={{ gap }}>
             {Array.from({ length: cols }, (_, i) => (
               <RoundHead key={i} kind={kind} r={i + 1} last={last} bracket={bracket} playoffs={playoffs} width={COL} />
             ))}
@@ -161,13 +168,13 @@ function Tree(props: TreeProps) {
               {nodes.flatMap((n) =>
                 n.feeds.map((f) => {
                   const from = at.get(f)!;
-                  const x1 = x(from.col) + COL, y1 = from.y * ROW, x2 = x(n.col), y2 = n.y * ROW, mid = x1 + GAP / 2;
+                  const x1 = x(from.col) + COL, y1 = from.y * row, x2 = x(n.col), y2 = n.y * row, mid = x1 + gap / 2;
                   return <path key={`${f}-${n.match.m}`} d={`M${x1},${y1} H${mid} V${y2} H${x2}`} fill="none" stroke="currentColor" strokeWidth="2" />;
                 })
               )}
             </svg>
             {nodes.map((n) => (
-              <div key={n.match.m} className="absolute -translate-y-1/2" style={{ left: x(n.col), top: n.y * ROW, width: COL }}>
+              <div key={n.match.m} className="absolute -translate-y-1/2" style={{ left: x(n.col), top: n.y * row, width: COL }}>
                 {card(n.match)}
               </div>
             ))}

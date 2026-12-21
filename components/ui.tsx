@@ -117,8 +117,8 @@ export function Card({ children, className = "" }: { children: ReactNode; classN
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mb-3 flex items-end justify-between gap-3 border-b border-ink/80 pb-1.5">
-      <h2 className="shrink-0 font-display text-xl font-semibold italic tracking-tight">{children}</h2>
+    <div className="mb-3 flex flex-wrap items-end justify-between gap-x-3 border-b border-ink/80 pb-1.5">
+      <h2 className="min-w-0 font-display text-xl font-semibold italic tracking-tight">{children}</h2>
       {aside && <div className="text-right text-xs text-muted">{aside}</div>}
     </div>
   );

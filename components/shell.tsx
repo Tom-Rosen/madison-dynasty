@@ -50,8 +50,9 @@ export function Shell({ children }: { children: ReactNode }) {
         // still for visitors who ask for less motion (only read in the browser, so the static build doesn't care)
         speed={typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1}
         shape="wave"
-        // it is soft grain, so sharpness is invisible: cap the pixels drawn each frame instead of matching the screen
-        maxPixelCount={1280 * 720}
+        // Soft grain, so sharpness is invisible: at most one pixel per CSS pixel (a 3x phone otherwise draws ~2.8x more
+        // every frame) and never past 1280x720, which is already under 1x on a desktop. Below 1x the grain turns blocky.
+        maxPixelCount={typeof window !== "undefined" ? Math.min(1280 * 720, innerWidth * innerHeight) : 1280 * 720}
         minPixelRatio={1}
         softness={0.7}
         intensity={0.15}

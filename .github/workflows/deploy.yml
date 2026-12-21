@@ -51,6 +51,18 @@ jobs:
         with:
           path: out
 
+  # GitHub switches off scheduled workflows after 60 days without a commit, which would stop the daily rebuild over
+  # the offseason (no new rookies' names, no move to the renewed league). Re-enabling the workflow resets that clock.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
