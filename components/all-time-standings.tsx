@@ -100,6 +100,10 @@ export function AllTimeStandings() {
                   <td className="py-2.5 pl-3 text-left font-display text-lg font-semibold text-muted sm:pl-4">{r.rank}</td>
                   <td className="max-w-0 py-2.5 text-left">
                     <ManagerTag m={who(r.owner)} size={24} />
+                    {/* regular-season win %, out of 100 */}
+                    <span className="mt-1 ml-8 block h-1 overflow-hidden rounded-full bg-rule/60" aria-hidden>
+                      <span className="block h-full rounded-full bg-field/70" style={{ width: `${r.pct * 100}%` }} />
+                    </span>
                     <div className="mt-0.5 whitespace-nowrap pl-8 text-xs text-muted tabular-nums sm:hidden">
                       {r.c.reg.w}–{r.c.reg.l} · {(r.pct * 100).toFixed(1)}%
                     </div>

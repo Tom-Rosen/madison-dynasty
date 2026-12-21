@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useIdentity } from "@/components/identity";
 import { ManagerFile } from "@/components/manager-file";
+import { WeeklyChart } from "@/components/weekly-chart";
 import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/components/ui";
 import { fmtPts, inSentence, ordinal, record, usePickTable, useTeams } from "@/lib/league";
 import { usePlayers } from "@/lib/sleeper";
@@ -170,6 +171,10 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
           </p>
         )}
       </header>
+
+      <div className="mb-6">
+        {r.owner_id && <WeeklyChart owner={r.owner_id} />}
+      </div>
 
       {/* One grid so phone order (picks first, for trade research) matches DOM order; desktop puts picks/taxi/IR in the side column. */}
       <div className="grid gap-6 lg:grid-cols-[1fr_20rem] lg:grid-rows-[auto_auto_auto_auto_1fr]">

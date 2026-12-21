@@ -25,6 +25,7 @@ export function SeasonStandings({ season }: { season: SeasonInput }) {
     finish: (r) => r.place ?? 99,
   });
   const regWeeks = Math.min(season.lastWeek, season.playoffStart - 1);
+  const maxPf = Math.max(...rows.map((r) => r.pf), 1);
 
   return (
     <section>
@@ -61,6 +62,10 @@ export function SeasonStandings({ season }: { season: SeasonInput }) {
                 <td className="py-2.5 pl-4 font-display text-lg font-semibold text-muted">{r.rank}</td>
                 <td className="max-w-0 py-2.5">
                   <ManagerTag m={who(r.owner)} size={24} />
+                  {/* points for, as a share of the season's best */}
+                  <span className="mt-1 ml-8 block h-1 overflow-hidden rounded-full bg-rule/60" aria-hidden>
+                    <span className="block h-full rounded-full bg-field/70" style={{ width: `${(r.pf / maxPf) * 100}%` }} />
+                  </span>
                   <div className="mt-0.5 truncate pl-8 text-xs text-muted tabular-nums sm:hidden">
                     {fmtPts(r.pf)} PF · {fmtPts(r.pa)} PA
                   </div>
@@ -73,7 +78,7 @@ export function SeasonStandings({ season }: { season: SeasonInput }) {
                 <td className="hidden py-2.5 pr-2 text-right text-muted tabular-nums sm:table-cell">{fmtPts(r.pa)}</td>
                 <td className="whitespace-nowrap py-2.5 pl-2 pr-4 text-right">
                   {r.place === 1 ? (
-                    <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-ink">Champion</span>
+                    <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-paper">Champion</span>
                   ) : r.place === teams ? (
                     <span className="rounded-full bg-brick px-2 py-0.5 text-xs font-bold text-paper">Last</span>
                   ) : r.place ? (
