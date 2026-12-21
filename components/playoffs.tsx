@@ -446,7 +446,7 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
       className={`relative mb-8 overflow-hidden rounded-2xl bg-[#21522c] text-white shadow-[0_18px_40px_-24px_rgba(23,21,15,0.8)]`}
     >
       {/* a football field, white lines on turf, that heats up in the site's black, red and cream under the hand */}
-      <HeatMap shape="Gridiron" soft={15} colors="Night" rest={[255, 255, 255]} restOpacity={0.14} className="p-5 sm:p-6">
+      <HeatMap soft={15} rest={[255, 255, 255]} restOpacity={0.14} className="p-5 sm:p-6">
         <div className="relative flex items-center gap-3">
           <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={44} className="ring-2 ring-white/40" />
           <div className="min-w-0 text-sm text-white/90">

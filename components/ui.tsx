@@ -99,7 +99,7 @@ export function ManagerTag({ m, size = 24, className = "" }: { m: Manager; size?
       <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{m.name}</span>
     </>
   );
-  const cls = `inline-flex min-w-0 max-w-full items-center gap-2 font-semibold ${className}`;
+  const cls = `inline-flex min-h-6 min-w-0 max-w-full items-center gap-2 font-semibold ${className}`;
   return m.rosterId ? (
     <Link href={`/team/${m.rosterId}`} className={`${cls} hover:underline`}>{body}</Link>
   ) : (

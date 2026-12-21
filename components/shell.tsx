@@ -41,6 +41,7 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="site flex min-h-dvh flex-col">
       <GrainGradient
+        aria-hidden
         className="pointer-events-none fixed inset-0 -z-10"
         width="100%"
         height="100%"

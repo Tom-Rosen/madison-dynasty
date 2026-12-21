@@ -1,54 +1,30 @@
 "use client";
 // Bencho's "Heat map" block (MIT, bencho.dev/licence), adapted here to be the background of a card: it fills its box
-// and holds the card's content, the dots cover the whole box, and it is not a button (the card has links in it).
+// and holds the card's content, the field covers the whole box, and it is not a button (the card has links in it).
 import { useEffect, useRef, type ReactNode } from "react";
 
-/* ══ Heat word ════════════════════════════════════════════
-   A big word in flat, dull grey — until the hand comes. Around
-   the cursor the word turns into a heat map of its own shape:
-   deep navy in the middle of every stroke, through blue, cyan,
-   yellow, orange and red, to a pink rim. Right under the pointer
-   the heat opens up and the strokes thin, like something melting;
-   leave and it fades back to grey. Press it and the next shape
-   melts in.
+/* ══ Heat field ═══════════════════════════════════════════
+   A football field in flat, dull grey — until the hand comes.
+   Around the cursor the lines turn into a heat map of their own
+   shape: dark in the middle of every stroke, through the site's
+   reds, to a white rim. Right under the pointer the heat opens up
+   and the strokes thin, like something melting; leave and it fades
+   back to grey.
 
    ── A FIELD, THEN A PALETTE ─────────────────────────────
-   The word is drawn once, blurred, into a grey field: bright in
+   The lines are drawn once, blurred, into a grey field: bright in
    the thick of a stroke, fading at its edge. The cursor adds a
    soft round of heat to that field. Every pixel's brightness is
-   then looked up in a 256-entry table of colours. Two strokes
-   close together overlap in the field, so they fuse where the
-   heat pools — that is the liquid, and nothing animates it but
-   the field.
+   then looked up in a 256-entry table of colours. Strokes close
+   together overlap in the field, so they fuse where the heat
+   pools — that is the liquid, and nothing animates it but the field.
 
    ── THE BLUR IS A SHADOW ────────────────────────────────
-   ctx.filter is not in every Safari, shadowBlur is. The word is
-   drawn far off the canvas with its shadow thrown back on, so
+   ctx.filter is not in every Safari, shadowBlur is. The lines are
+   drawn far off the canvas with their shadow thrown back on, so
    only the blurred shadow lands. */
 
-/* one word, always: its curves and its straight stems both melt well */
-const word = "BEND";
-
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-
-/* the word is Inter at its bold, the site's own face, so it is
-   already on the page and never fetched */
-const FACE = { family: "Inter", weight: 700 };
-
-/* ── or a shape, instead of a word ─────────────────────────
-   The heat reads any shape, and the ones that look most liquid
-   are where strokes meet or nearly touch: bars crossing at a
-   centre, dots close enough to run together. Each takes a seed,
-   so a press deals a new arrangement of the same kind. */
-export const SHAPES = ["Dots", "Asterisk", "Word", "Gridiron"] as const;
-
-function rng(seed: number) {
-  let t = seed * 9301 + 49297;
-  return () => {
-    t = (t * 9301 + 49297) % 233280;
-    return t / 233280;
-  };
-}
 
 /* a thick line through a list of points */
 function line(g: CanvasRenderingContext2D, pts: [number, number][]) {
@@ -57,130 +33,37 @@ function line(g: CanvasRenderingContext2D, pts: [number, number][]) {
   g.stroke();
 }
 
-/* where the hand is, in the field's pixels, and how present it is */
-type Hand = { x: number; y: number; on: number; area: number };
-
-function drawShape(g: CanvasRenderingContext2D, shape: string, w: number, h: number, r: number, seed: number, hand?: Hand) {
-  const rand = rng(seed);
-  const cx = w / 2, cy = h / 2;
+/* (ours) a football field: a yard line every tenth of the width,
+   and hash marks every two yards along both sidelines (the inbound
+   rows would run behind a card's text). Thick enough that the blur
+   still leaves a body the grey can read at rest */
+function drawField(g: CanvasRenderingContext2D, w: number, h: number, r: number) {
   g.lineCap = "round";
   g.lineJoin = "round";
-  if (shape === "Dots") {
-    /* a loose grid, near enough that neighbours run together. The
-       dots under the hand swell, on a gaussian, so the ones nearest
-       grow into each other and fuse while the far ones keep their
-       size — and the rand() calls stay in the same order, so the
-       arrangement never shifts while they do */
-    // enough columns and rows to cover the whole box, not just Bencho's 7 x 3 in the middle
-    const cols = Math.max(7, Math.ceil(w / (38 * r)) + 1), rows = Math.max(3, Math.ceil(h / (38 * r)) + 1);
-    const reach = 62 * r * (hand?.area ?? 1);
-    for (let j = 0; j < rows; j++) {
-      for (let i = 0; i < cols; i++) {
-        const x = cx + (i - (cols - 1) / 2) * 38 * r + (rand() - 0.5) * 8 * r;
-        const y = cy + (j - (rows - 1) / 2) * 38 * r + (rand() - 0.5) * 8 * r;
-        let rad = (9 + rand() * 7) * r;
-        if (hand && hand.on > 0.002) {
-          const d2 = ((x - hand.x) ** 2 + (y - hand.y) ** 2) / (reach * reach);
-          rad *= 1 + 0.75 * hand.on * Math.exp(-d2);
-        }
-        g.beginPath();
-        g.arc(x, y, rad, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
-  } else if (shape === "Gridiron") {
-    /* (ours) a football field: a yard line every tenth of the width,
-       and hash marks every two yards along both sidelines (the inbound
-       rows would run behind a card's text). Thick enough that the blur
-       still leaves a body the grey can read at rest */
-    g.lineWidth = 11 * r;
-    for (let k = 1; k < 10; k++) line(g, [[(w * k) / 10, -10], [(w * k) / 10, h + 10]]);
-    g.lineWidth = 6 * r;
-    const tick = 12 * r;
-    for (let k = 1; k < 50; k++) {
-      if (k % 5 === 0) continue;
-      const x = (w * k) / 50;
-      for (const y of [4 * r, h - 4 * r - tick]) line(g, [[x, y], [x, y + tick]]);
-    }
-  } else if (shape === "Asterisk") {
-    /* fat bars crossing, every one of them through the centre */
-    g.lineWidth = 16 * r;
-    const n = 3 + Math.floor(rand() * 2), turn = rand() * Math.PI;
-    for (let i = 0; i < n; i++) {
-      const a = turn + (i / n) * Math.PI;
-      const c = Math.cos(a) * 66 * r, sn = Math.sin(a) * 66 * r;
-      line(g, [[cx - c, cy - sn], [cx + c, cy + sn]]);
-    }
+  g.lineWidth = 11 * r;
+  for (let k = 1; k < 10; k++) line(g, [[(w * k) / 10, -10], [(w * k) / 10, h + 10]]);
+  g.lineWidth = 6 * r;
+  const tick = 12 * r;
+  for (let k = 1; k < 50; k++) {
+    if (k % 5 === 0) continue;
+    const x = (w * k) / 50;
+    for (const y of [4 * r, h - 4 * r - tick]) line(g, [[x, y], [x, y + tick]]);
   }
 }
 
-/* the face is on the page already, but may not have arrived by
-   the first frame — waited for, or the first word is the fallback */
-async function ensure() {
-  try {
-    await document.fonts?.load(`${FACE.weight} 100px "${FACE.family}"`);
-  } catch {
-    /* drawn in the fallback, which is still a word */
-  }
-}
-
-/* the palettes, rim (0) to core (1); below the floor it is the card.
-   Neon is the heat camera: a pink rim through red, yellow and
-   cyan to a navy core. The others keep its shape — a light rim, a
-   dark core, a bright band between — in other colours. */
-type Stops = [number, [number, number, number]][];
-export const PALETTES: Record<string, Stops> = {
-  Neon: [
-    [0.0, [255, 150, 225]],
-    [0.1, [255, 90, 190]],
-    [0.2, [255, 50, 60]],
-    [0.32, [255, 150, 40]],
-    [0.42, [255, 228, 100]],
-    [0.54, [120, 215, 255]],
-    [0.68, [40, 120, 245]],
-    [0.84, [12, 44, 150]],
-    [1.0, [6, 18, 80]],
-  ],
-  /* (ours) the site's own background: a white rim, through the
-     gradient's cream and reds, to a near-black core */
-  Night: [
-    [0.0, [255, 255, 255]],
-    [0.18, [215, 203, 198]],
-    [0.4, [199, 5, 12]],
-    [0.66, [153, 0, 0]],
-    [1.0, [18, 18, 18]],
-  ],
-  Fire: [
-    [0.0, [255, 238, 180]],
-    [0.16, [255, 200, 80]],
-    [0.34, [255, 130, 30]],
-    [0.52, [228, 58, 28]],
-    [0.72, [150, 18, 44]],
-    [0.88, [74, 6, 42]],
-    [1.0, [30, 2, 24]],
-  ],
-  Sea: [
-    [0.0, [210, 255, 225]],
-    [0.16, [110, 245, 175]],
-    [0.34, [40, 215, 200]],
-    [0.52, [40, 150, 235]],
-    [0.72, [80, 70, 205]],
-    [0.88, [60, 20, 130]],
-    [1.0, [24, 8, 60]],
-  ],
-  Pop: [
-    [0.0, [255, 225, 240]],
-    [0.16, [255, 160, 210]],
-    [0.34, [245, 110, 190]],
-    [0.52, [180, 110, 255]],
-    [0.72, [100, 150, 255]],
-    [0.88, [40, 70, 190]],
-    [1.0, [20, 24, 100]],
-  ],
-};
+/* (ours) the palette, rim (0) to core (1), from the site's own
+   background: a white rim, through the gradient's cream and reds,
+   to a near-black core. Below the floor it is the card. */
+const STOPS: [number, [number, number, number]][] = [
+  [0.0, [255, 255, 255]],
+  [0.18, [215, 203, 198]],
+  [0.4, [199, 5, 12]],
+  [0.66, [153, 0, 0]],
+  [1.0, [18, 18, 18]],
+];
 const FLOOR = 34;
 
-function table(STOPS: Stops) {
+const LUT = (() => {
   const t = new Uint8ClampedArray(256 * 4);
   for (let i = 0; i < 256; i++) {
     if (i < FLOOR) {
@@ -195,28 +78,18 @@ function table(STOPS: Stops) {
     const [u1, c1] = STOPS[k + 1];
     const f = clamp((u - u0) / (u1 - u0), 0, 1);
     for (let c = 0; c < 3; c++) t[i * 4 + c] = c0[c] + (c1[c] - c0[c]) * f;
-    /* the rim fades in over the first stretch, so the pink is a
-       glow at the edge rather than a hard line */
+    /* the rim fades in over the first stretch, so it is a glow at
+       the edge rather than a hard line */
     t[i * 4 + 3] = 255 * clamp((i - FLOOR) / 26, 0, 1);
   }
   return t;
-}
-/* one table per palette, made the first time it is asked for */
-const LUTS = new Map<string, Uint8ClampedArray>();
-function lut(name: string) {
-  let t = LUTS.get(name);
-  if (!t) {
-    t = table(PALETTES[name] ?? PALETTES.Neon);
-    LUTS.set(name, t);
-  }
-  return t;
-}
+})();
 
 /* ── and at rest, just grey ────────────────────────────────
-   The word sits on the card as a flat, dull grey — solid where
+   The field sits on the card as a flat, dull grey — solid where
    the heat would be, soft at the edge — and the heat map is only
    ever shown where the hand is. GREY_A is the grey's alpha per
-   brightness: the letter's body at full, a short soft edge. */
+   brightness: the stroke's body at full, a short soft edge. */
 const GREY = [150, 150, 154];
 const GREY_A = new Uint8ClampedArray(256);
 for (let i = 0; i < 256; i++) GREY_A[i] = 255 * clamp((i - 70) / 45, 0, 1);
@@ -224,33 +97,25 @@ for (let i = 0; i < 256; i++) GREY_A[i] = 255 * clamp((i - 70) / 45, 0, 1);
 export function HeatMap({
   /* how much heat the cursor brings, 0..100 */
   heat = 60,
-  /* how soft the letters are, 0..100 */
+  /* how soft the lines are, 0..100 */
   soft = 50,
   /* how big the patch under the hand is, 0..100 */
   area = 50,
-  /* which heat map the hand reveals */
-  colors = "Neon",
-  /* (ours) the colour of the shape at rest, Bencho's grey unless told */
+  /* (ours) the colour of the field at rest, Bencho's grey unless told */
   rest = GREY,
-  /* (ours) how strongly the shape shows at rest, 0..1; the heat is always full */
+  /* (ours) how strongly the field shows at rest, 0..1; the heat is always full */
   restOpacity = 1,
-  /* the shape to draw */
-  shape = "Dots",
   className = "",
   children,
 }: {
   heat?: number;
   soft?: number;
   area?: number;
-  colors?: string;
   rest?: number[];
   restOpacity?: number;
-  shape?: string;
   className?: string;
   children?: ReactNode;
 } = {}) {
-  // one arrangement per card for its life: the press that dealt a new one is gone with the button
-  const seed = useRef(Math.floor(Math.random() * 1000)).current;
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLCanvasElement>(null);
   const st = useRef({
@@ -261,19 +126,17 @@ export function HeatMap({
     grow: 0,
     raf: 0,
     ratio: 1,
-    /* the dots were last drawn swollen, and owe one redraw at rest */
-    swollen: false,
     /* (ours) reduced motion: drawn once, at rest, with no melt-in and no heat */
     still: false,
   });
-  const knobs = useRef({ heat, soft, area, colors });
-  knobs.current = { heat, soft, area, colors };
+  const knobs = useRef({ heat, soft, area });
+  knobs.current = { heat, soft, area };
   /* Area as a multiplier on every radius the hand has: half at 0,
      as it was at 50, half again at 100 */
   const spread = () => 0.5 + clamp(knobs.current.area, 0, 100) / 100;
 
-  /* the word, blurred, into the base field — redrawn when the
-     word or the softness changes, and here when the box resizes */
+  /* the lines, blurred, into the base field — redrawn when the
+     softness changes, and here when the box resizes */
   const build = () => {
     const s = st.current;
     // shortcut: drawn at 1x, not the screen's 2x; it is all blur, and a card-sized field per frame is 4x the work at 2x
@@ -294,9 +157,7 @@ export function HeatMap({
     field();
   };
 
-  /* the field itself, into the base at its current size — once per
-     build for a word, and every frame the hand moves for the dots,
-     which change size under it */
+  /* the field itself, into the base at its current size */
   const field = () => {
     const s = st.current;
     const base = s.base!;
@@ -307,35 +168,17 @@ export function HeatMap({
     g.shadowColor = "transparent";
     g.fillStyle = "#000";
     g.fillRect(0, 0, w, h);
-    const blur = (6 + (clamp(knobs.current.soft, 0, 100) / 100) * 16) * r;
     const off = w * 3;
     g.shadowColor = "#fff";
-    g.shadowBlur = blur;
+    g.shadowBlur = (6 + (clamp(knobs.current.soft, 0, 100) / 100) * 16) * r;
     g.shadowOffsetX = off;
-    g.fillStyle = "#fff";
     g.strokeStyle = "#fff";
-    if (shape !== "Word") {
-      /* drawn off the canvas so only the blurred shadow lands */
-      g.save();
-      g.translate(-off, 0);
-      const hand = { x: s.px * w, y: s.py * h, on: s.power, area: spread() };
-      drawShape(g, shape, w, h, r, seed, hand);
-      drawShape(g, shape, w, h, r, seed, hand);
-      g.restore();
-      return;
-    }
-    /* as large as fits */
-    let size = 150 * r;
-    const f = `"${FACE.family}", system-ui, sans-serif`;
-    g.font = `${FACE.weight} ${size}px ${f}`;
-    const fit = (w * 0.88) / g.measureText(word).width;
-    size = Math.min(size, size * fit);
-    g.font = `${FACE.weight} ${size}px ${f}`;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    /* twice over, so the thick of a stroke saturates */
-    g.fillText(word, w / 2 - off, h / 2 + size * 0.04);
-    g.fillText(word, w / 2 - off, h / 2 + size * 0.04);
+    /* drawn off the canvas so only the blurred shadow lands; twice over, so the thick of a stroke saturates */
+    g.save();
+    g.translate(-off, 0);
+    drawField(g, w, h, r);
+    drawField(g, w, h, r);
+    g.restore();
   };
 
   /* one frame: base, plus heat at the cursor, through the palette */
@@ -344,17 +187,12 @@ export function HeatMap({
     const c = shown.current;
     if (!c || !s.base || !s.work) return;
     const w = c.width, h = c.height;
-    /* the dots follow the hand, so their field is redrawn with it */
-    if (shape === "Dots" && (s.power > 0.002 || s.swollen)) {
-      field();
-      s.swollen = s.power > 0.002;
-    }
     const g = s.work.getContext("2d", { willReadFrequently: true })!;
     g.globalCompositeOperation = "source-over";
     g.globalAlpha = 1;
     g.fillStyle = "#000";
     g.fillRect(0, 0, w, h);
-    /* the shape grows in from nothing when it changes */
+    /* the field grows in from nothing when it first appears */
     g.globalAlpha = s.grow;
     g.drawImage(s.base, 0, 0);
     g.globalAlpha = 1;
@@ -363,9 +201,9 @@ export function HeatMap({
       const rad = (60 + (knobs.current.heat / 100) * 50) * s.ratio * spread();
       const amt = s.power * (0.35 + (knobs.current.heat / 100) * 0.55);
       /* the cursor COOLS the field: a multiply that dims it toward
-         the middle of the pointer, so the navy cores open up into
-         rings of blue, cyan, yellow and red and the strokes thin
-         there — the letters melting under the hand */
+         the middle of the pointer, so the dark cores open up into
+         rings of red and cream and the strokes thin there — the
+         lines melting under the hand */
       g.globalCompositeOperation = "multiply";
       const cool = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
       const v = (k: number) => Math.round(255 * (1 - amt * k));
@@ -376,12 +214,11 @@ export function HeatMap({
       g.fillRect(0, 0, w, h);
     }
     const src = g.getImageData(0, 0, w, h).data;
-    const LUT = lut(knobs.current.colors);
     const out = c.getContext("2d")!.createImageData(w, h);
     const d = out.data;
     /* the reveal: how much heat map each pixel shows, a soft disc
        around the cursor scaled by how present the hand is. Outside
-       it the word is grey. */
+       it the field is grey. */
     const cx = s.px * w, cy = s.py * h;
     const R = (95 + (knobs.current.heat / 100) * 55) * s.ratio * spread();
     const R2 = R * R;
@@ -439,25 +276,20 @@ export function HeatMap({
   useEffect(() => {
     const s = st.current;
     s.still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const go = () => {
-      build();
-      if (s.still) {
-        s.grow = 1;
-        paint();
-        return;
-      }
+    build();
+    if (s.still) {
+      s.grow = 1;
+      paint();
+    } else {
       s.grow = 0;
       run();
-    };
-    /* the face first, or the first word is drawn in the fallback */
-    let live = true;
-    ensure().then(() => { if (live) go(); });
+    }
     // the card grows and shrinks with its text and the window, and the field has to match it
-    const ro = new ResizeObserver(() => { if (live && s.base) { build(); paint(); } });
+    const ro = new ResizeObserver(() => { if (s.base) { build(); paint(); } });
     ro.observe(box.current!);
-    return () => { live = false; ro.disconnect(); cancelAnimationFrame(s.raf); s.raf = 0; };
+    return () => { ro.disconnect(); cancelAnimationFrame(s.raf); s.raf = 0; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shape]);
+  }, []);
 
   /* softness redraws the field without replaying the melt-in */
   useEffect(() => {
