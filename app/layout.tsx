@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: "Standings, rosters, trades and future picks for the Madison Dynasty league.",
 };
 
-export const viewport: Viewport = { themeColor: "#f3eee3" };
+export const viewport: Viewport = { themeColor: "#121212" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

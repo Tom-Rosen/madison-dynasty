@@ -18,6 +18,7 @@ import { lineup } from "@/lib/badger-bowl";
 import { fmtPts, inSentence, ordinal, type Manager, type Team } from "@/lib/league";
 import { useLeague, useLosersBracket, useMatchupWeeks, useNflState, usePlayers, useWeekStats, useWinnersBracket } from "@/lib/sleeper";
 import { Lineup } from "./badger-bowl";
+import { HeatMap } from "./heat-map";
 import { Avatar, Flash, SectionTitle } from "./ui";
 
 /** Brackets, live points and the current week; `active` is true only once Sleeper has a playoff bracket to show. */
@@ -205,10 +206,10 @@ function RoundHead({ kind, r, last, bracket, playoffs, width }: { kind: Kind; r:
 
 function StatusChip({ status, week }: { status: string; week: number }) {
   return (
-    <span className={`smallcaps shrink-0 rounded-full px-2 py-0.5 ${status === "Live" ? "bg-brick text-white" : status === "Final" ? "bg-ink/80 text-paper" : "text-muted"}`}>
+    <span className={`smallcaps shrink-0 rounded-full px-2 py-0.5 ${status === "Live" ? "bg-brick text-paper" : status === "Final" ? "bg-ink/80 text-paper" : "text-muted"}`}>
       {status === "Live" ? (
         <>
-          <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-white align-middle" />
+          <span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 motion-safe:animate-pulse rounded-full bg-paper align-middle" />
           Live · wk {week}
         </>
       ) : (
@@ -246,7 +247,7 @@ function MatchCard({ kind, match, bracket, playoffs, byRoster, me, teams, last, 
         <span className={`min-w-0 flex-1 truncate ${ahead ? "font-bold" : "font-medium"}`}>{team?.name ?? `Team ${t}`}</span>
         {bye && <span className="smallcaps shrink-0 text-[10px] text-muted">bye</span>}
         {tag && (
-          <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-white" : "bg-brick-soft text-brick"}`}>{tag}</span>
+          <span className={`smallcaps shrink-0 rounded px-1.5 py-0.5 ${tag === "Champion" ? "bg-gold-ink text-paper" : "bg-brick-soft text-brick"}`}>{tag}</span>
         )}
         <Flash value={pts} className={`w-12 shrink-0 text-right tabular-nums ${ahead ? "font-bold" : "text-muted"}`}>
           {pts != null ? fmtPts(pts) : ""}
@@ -432,46 +433,47 @@ function PathCard({ playoffs, byRoster, me }: { playoffs: Playoffs; byRoster: Ma
     }
   }
 
-  const bg = tone === "alive" ? "bg-field" : tone === "toilet" ? "bg-brick" : "bg-ink";
   return (
     <section
       aria-label="Your playoff path"
-      className={`relative mb-8 animate-rise overflow-hidden rounded-2xl ${bg} p-5 text-paper shadow-[0_18px_40px_-24px_rgba(23,21,15,0.8)] sm:p-6`}
+      className={`relative mb-8 animate-rise overflow-hidden rounded-2xl bg-[#21522c] text-white shadow-[0_18px_40px_-24px_rgba(23,21,15,0.8)]`}
     >
-      <div aria-hidden className="absolute inset-0 opacity-[0.12] [background:repeating-linear-gradient(90deg,#fff_0_1px,transparent_1px_10%)]" />
-      <div className="relative flex items-center gap-3">
-        <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={44} className="ring-2 ring-paper/40" />
-        <div className="min-w-0 text-sm text-paper/80">
-          <div className="font-semibold text-paper [overflow-wrap:anywhere]">{team?.name}</div>
-          {tone === "toilet" ? "Toilet Bowl" : path.state === "done" ? "Final result" : "Still alive"}
+      {/* a football field, white lines on turf, that heats up in the site's black, red and cream under the hand */}
+      <HeatMap shape="Gridiron" soft={15} colors="Night" rest={[255, 255, 255]} restOpacity={0.14} className="p-5 sm:p-6">
+        <div className="relative flex items-center gap-3">
+          <Avatar src={team?.avatar ?? null} name={team?.name ?? "?"} size={44} className="ring-2 ring-white/40" />
+          <div className="min-w-0 text-sm text-white/90">
+            <div className="font-semibold text-white [overflow-wrap:anywhere]">{team?.name}</div>
+            {tone === "toilet" ? "Toilet Bowl" : path.state === "done" ? "Final result" : "Still alive"}
+          </div>
         </div>
-      </div>
-      <h2 className="relative mt-4 font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{headline}</h2>
-      {score && score.mine != null && (
-        <div className="relative mt-3 flex items-baseline gap-3 font-display text-4xl font-semibold tabular-nums">
-          <Flash value={score.mine} className="px-1 -mx-1">{fmtPts(score.mine)}</Flash>
-          <span className="text-xl text-paper/70">to</span>
-          <Flash value={score.theirs} className="px-1 -mx-1 text-paper/85">{score.theirs != null ? fmtPts(score.theirs) : "–"}</Flash>
-        </div>
-      )}
-      {score && score.mine != null && (
-        // Says the numbers are moving, and which way
-        <p className="relative mt-1.5 flex items-center gap-2 text-sm font-semibold text-paper/90">
-          <span aria-hidden className="h-2 w-2 rounded-full bg-paper motion-safe:animate-pulse" />
-          Live · Week {score.week}
-          {score.theirs != null && score.mine !== score.theirs && (
-            <span className="font-normal">
-              · {score.mine > score.theirs ? "up" : "down"} {fmtPts(Math.abs(score.mine - score.theirs))}
-            </span>
-          )}
-        </p>
-      )}
-      <p className="relative mt-3 text-paper/90">{detail}</p>
-      {score?.opp != null && (
-        <Link href={`/team/${score.opp}`} className="relative mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-          Scout {inSentence(name(score.opp))}
-        </Link>
-      )}
+        <h2 className="relative mt-4 font-display text-2xl font-bold italic leading-tight [overflow-wrap:anywhere]">{headline}</h2>
+        {score && score.mine != null && (
+          <div className="relative mt-3 flex items-baseline gap-3 font-display text-4xl font-semibold tabular-nums">
+            <Flash value={score.mine} className="px-1 -mx-1">{fmtPts(score.mine)}</Flash>
+            <span className="text-xl text-white/90">to</span>
+            <Flash value={score.theirs} className="px-1 -mx-1 text-white/90">{score.theirs != null ? fmtPts(score.theirs) : "–"}</Flash>
+          </div>
+        )}
+        {score && score.mine != null && (
+          // Says the numbers are moving, and which way
+          <p className="relative mt-1.5 flex items-center gap-2 text-sm font-semibold text-white/90">
+            <span aria-hidden className="h-2 w-2 rounded-full bg-white motion-safe:animate-pulse" />
+            Live · Week {score.week}
+            {score.theirs != null && score.mine !== score.theirs && (
+              <span className="font-normal">
+                · {score.mine > score.theirs ? "up" : "down"} {fmtPts(Math.abs(score.mine - score.theirs))}
+              </span>
+            )}
+          </p>
+        )}
+        <p className="relative mt-3 text-white/90">{detail}</p>
+        {score?.opp != null && (
+          <Link href={`/team/${score.opp}`} className="relative mt-3 inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
+            Scout {inSentence(name(score.opp))}
+          </Link>
+        )}
+      </HeatMap>
     </section>
   );
 }

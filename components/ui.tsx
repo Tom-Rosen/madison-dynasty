@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Manager } from "@/lib/league";
 import { teamLogoUrl, type Players } from "@/lib/sleeper";
+import { GlassPill, TabLabel } from "./glass-pill";
 
 export function Avatar({ src, name, size = 36, className = "" }: { src: string | null; name: string; size?: number; className?: string }) {
   const [broken, setBroken] = useState(false);
@@ -33,11 +34,11 @@ export function Avatar({ src, name, size = 36, className = "" }: { src: string |
 }
 
 const POS_STYLE: Record<string, string> = {
-  QB: "bg-brick text-white",
-  RB: "bg-field text-white",
+  QB: "bg-brick text-paper",
+  RB: "bg-field text-paper",
   WR: "bg-[#2b4c7e] text-white",
-  TE: "bg-gold text-ink",
-  K: "bg-muted text-white",
+  TE: "bg-gold text-paper",
+  K: "bg-muted text-paper",
   DEF: "bg-[#6a3e5c] text-white",
 };
 
@@ -242,18 +243,19 @@ export function Segmented<T extends string | number>({
   className?: string;
 }) {
   return (
-    <div className={`${scroll ? "flex w-max" : "inline-flex flex-wrap"} gap-1 rounded-full border border-rule bg-card p-1 ${className}`} role="group" aria-label={label}>
+    <div className={`glass-host ${scroll ? "flex w-max" : "inline-flex flex-wrap"} gap-1 rounded-full border border-rule bg-card p-1 ${className}`} role="group" aria-label={label}>
+      <GlassPill />
       {options.map(([v, text], i) => (
         <button
           key={String(v)}
           type="button"
           aria-pressed={v === value}
           onClick={() => onChange(v)}
-          className={`min-h-11 min-w-11 rounded-full px-4 font-semibold transition ${display ? "font-display text-base" : "text-sm"} ${
-            v === value ? "bg-ink text-paper" : "text-muted hover:text-ink"
+          className={`min-h-11 min-w-11 rounded-full px-4 transition ${display ? "font-display text-base" : "text-sm"} ${
+            v === value ? "bg-ink/10 font-bold text-ink" : "font-medium text-muted hover:text-ink"
           } ${i === dividerAt ? "ml-1 border-l border-rule" : ""}`}
         >
-          {text}
+          <TabLabel>{text}</TabLabel>
         </button>
       ))}
     </div>

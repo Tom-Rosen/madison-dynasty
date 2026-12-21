@@ -94,81 +94,86 @@ export function RivalryGrid({ games, who, me }: { games: Game[]; who: (owner: st
         </div>
       </div>
 
-      <div className="relative overflow-x-auto rounded-2xl border border-rule bg-card">
-        <table className="w-full border-separate border-spacing-0 text-sm">
-          <caption className="sr-only">Head-to-head records. Each cell is the row manager’s record against the column manager. Hover, tap or focus a cell for the full series.</caption>
-          <thead>
-            <tr>
-              <th scope="col" aria-sort={sorter.ariaSort("name")} className="smallcaps sticky left-0 z-10 border-b border-r border-rule bg-card px-3 py-2 text-left align-bottom font-normal text-muted">
-                <SortButton s={sorter} col="name" first="asc">Manager</SortButton>
-              </th>
-              {owners.map((o) => (
-                <th key={o} scope="col" aria-sort={sorter.ariaSort(`vs:${o}`)} className="min-w-16 border-b border-rule px-1 py-2 align-bottom font-normal">
-                  <SortButton s={sorter} col={`vs:${o}`} stacked>
-                    <Avatar src={who(o).avatar} name={who(o).name} size={22} />
-                    <span className="line-clamp-2 text-center text-[11px] leading-tight [overflow-wrap:anywhere]">{who(o).name}</span>
-                    <span className="sr-only">: rank by record against</span>
-                  </SortButton>
+      <div className="relative">
+        <div className="relative overflow-x-auto rounded-2xl border border-rule bg-card">
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <caption className="sr-only">Head-to-head records. Each cell is the row manager’s record against the column manager. Hover, tap or focus a cell for the full series.</caption>
+            <thead>
+              <tr>
+                <th scope="col" aria-sort={sorter.ariaSort("name")} className="smallcaps sticky left-0 z-10 border-b border-r border-rule frost px-3 py-2 text-left align-bottom font-normal text-muted">
+                  <SortButton s={sorter} col="name" first="asc">Manager</SortButton>
                 </th>
-              ))}
-              <th scope="col" aria-sort={sorter.ariaSort("overall")} className="smallcaps border-b border-l border-rule px-3 py-2 text-right align-bottom font-normal text-muted">
-                <SortButton s={sorter} col="overall">Overall</SortButton>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => {
-              const mine = row === me;
-              const o = overall.get(row)!;
-              return (
-                <tr key={row}>
-                  <th
-                    scope="row"
-                    className={`sticky left-0 z-10 w-36 min-w-36 max-w-36 border-r border-rule px-3 py-1 text-left text-xs font-normal ${mine ? "bg-gold-soft" : "bg-card"}`}
-                  >
-                    <ManagerTag m={who(row)} size={22} />
+                {owners.map((o) => (
+                  <th key={o} scope="col" aria-sort={sorter.ariaSort(`vs:${o}`)} className="min-w-16 border-b border-rule px-1 py-2 align-bottom font-normal">
+                    <SortButton s={sorter} col={`vs:${o}`} stacked>
+                      <Avatar src={who(o).avatar} name={who(o).name} size={22} />
+                      <span className="line-clamp-2 text-center text-[11px] leading-tight [overflow-wrap:anywhere]">{who(o).name}</span>
+                      <span className="sr-only">: rank by record against</span>
+                    </SortButton>
                   </th>
-                  {owners.map((col) => {
-                    if (row === col)
-                      return <td key={col} aria-label="Same manager" className="bg-[repeating-linear-gradient(135deg,var(--color-rule)_0_1px,transparent_1px_7px)]" />;
-                    const d = cells.get(`${row}|${col}`);
-                    if (!d)
+                ))}
+                <th scope="col" aria-sort={sorter.ariaSort("overall")} className="smallcaps border-b border-l border-rule px-3 py-2 text-right align-bottom font-normal text-muted">
+                  <SortButton s={sorter} col="overall">Overall</SortButton>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => {
+                const mine = row === me;
+                const o = overall.get(row)!;
+                return (
+                  <tr key={row}>
+                    <th
+                      scope="row"
+                      className={`sticky left-0 z-10 w-36 min-w-36 max-w-36 border-r border-rule px-3 py-1 text-left text-xs font-normal ${mine ? "bg-[#2e2815]" : "frost"}`}
+                    >
+                      <ManagerTag m={who(row)} size={22} />
+                    </th>
+                    {owners.map((col) => {
+                      if (row === col)
+                        return <td key={col} aria-label="Same manager" className="bg-[repeating-linear-gradient(135deg,var(--color-rule)_0_1px,transparent_1px_7px)]" />;
+                      const d = cells.get(`${row}|${col}`);
+                      if (!d)
+                        return (
+                          <td key={col} className="text-center text-muted">
+                            <span aria-label="Never played">–</span>
+                          </td>
+                        );
                       return (
-                        <td key={col} className="text-center text-muted">
-                          <span aria-label="Never played">–</span>
+                        <td key={col} className={`p-0.5 ${mine ? "bg-gold-soft/50" : ""}`}>
+                          <button
+                            data-rivalry-cell
+                            style={shade(d)}
+                            aria-expanded={isOpen(row, col)}
+                            aria-label={`${who(row).name} against ${who(col).name}: ${d.w} wins, ${d.l} losses${d.t ? `, ${d.t} ties` : ""}`}
+                            onPointerEnter={(e) => e.pointerType === "mouse" && !open?.pinned && show(row, col, e.currentTarget, false)}
+                            onPointerLeave={(e) => e.pointerType === "mouse" && !open?.pinned && setOpen(undefined)}
+                            onFocus={(e) => !open?.pinned && show(row, col, e.currentTarget, false)}
+                            onClick={(e) => (isOpen(row, col) && open?.pinned ? setOpen(undefined) : show(row, col, e.currentTarget, true))}
+                            className={`h-11 w-full rounded-md px-1 text-[13px] font-semibold tabular-nums transition hover:ring-2 hover:ring-ink/60 ${isOpen(row, col) ? "ring-2 ring-ink" : ""}`}
+                          >
+                            {label(d)}
+                          </button>
                         </td>
                       );
-                    return (
-                      <td key={col} className={`p-0.5 ${mine ? "bg-gold-soft/50" : ""}`}>
-                        <button
-                          data-rivalry-cell
-                          style={shade(d)}
-                          aria-expanded={isOpen(row, col)}
-                          aria-label={`${who(row).name} against ${who(col).name}: ${d.w} wins, ${d.l} losses${d.t ? `, ${d.t} ties` : ""}`}
-                          onPointerEnter={(e) => e.pointerType === "mouse" && !open?.pinned && show(row, col, e.currentTarget, false)}
-                          onPointerLeave={(e) => e.pointerType === "mouse" && !open?.pinned && setOpen(undefined)}
-                          onFocus={(e) => !open?.pinned && show(row, col, e.currentTarget, false)}
-                          onClick={(e) => (isOpen(row, col) && open?.pinned ? setOpen(undefined) : show(row, col, e.currentTarget, true))}
-                          className={`h-11 w-full rounded-md px-1 text-[13px] font-semibold tabular-nums transition hover:ring-2 hover:ring-ink/60 ${isOpen(row, col) ? "ring-2 ring-ink" : ""}`}
-                        >
-                          {label(d)}
-                        </button>
-                      </td>
-                    );
-                  })}
-                  <td className={`border-l border-rule px-3 py-1 text-right tabular-nums ${mine ? "bg-gold-soft" : ""}`}>
-                    <div className="font-semibold">
-                      {o.w}–{o.l}
-                      {o.t ? `–${o.t}` : ""}
-                    </div>
-                    <div className="text-[11px] text-muted">{(((o.w + o.t / 2) / Math.max(1, o.w + o.l + o.t)) * 100).toFixed(1)}%</div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                    })}
+                    <td className={`border-l border-rule px-3 py-1 text-right tabular-nums ${mine ? "bg-gold-soft" : ""}`}>
+                      <div className="font-semibold">
+                        {o.w}–{o.l}
+                        {o.t ? `–${o.t}` : ""}
+                      </div>
+                      <div className="text-[11px] text-muted">{(((o.w + o.t / 2) / Math.max(1, o.w + o.l + o.t)) * 100).toFixed(1)}%</div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        {/* on a phone most columns sit off to the right: a fade at the edge says there is more */}
+        <div aria-hidden className="pointer-events-none absolute inset-y-px right-px w-8 rounded-r-2xl bg-linear-to-l from-paper to-transparent sm:hidden" />
       </div>
+      <p className="mt-2 text-xs text-muted sm:hidden">Swipe the grid sideways to see every manager.</p>
 
       {open && <Scorecard open={open} d={cells.get(`${open.row}|${open.col}`)!} who={who} />}
     </div>
@@ -194,7 +199,7 @@ function Scorecard({ open, d, who }: { open: Open; d: Detail; who: (owner: strin
     <div
       role="status"
       style={{ ...pos, width: CARD_W }}
-      className={`fixed z-40 rounded-2xl border border-ink/80 bg-card p-4 text-sm shadow-[0_18px_40px_-18px_rgba(23,21,15,0.55)] ${open.pinned ? "" : "pointer-events-none"}`}
+      className={`fixed z-40 rounded-2xl frost border border-rule p-4 text-sm shadow-[0_18px_40px_-18px_rgba(23,21,15,0.55)] ${open.pinned ? "" : "pointer-events-none"}`}
     >
       <div className="flex items-center gap-2 font-display text-lg font-semibold italic leading-tight">
         <Avatar src={a.avatar} name={a.name} size={22} />
@@ -253,7 +258,7 @@ function Scorecard({ open, d, who }: { open: Open; d: Detail; who: (owner: strin
         {shown.map(({ g, me, opp, diff }) => (
           <li key={`${g.season}-${g.week}`} className="flex items-center gap-2">
             <span
-              className={`grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-bold ${diff > 0 ? "bg-field text-white" : diff < 0 ? "bg-brick text-white" : "bg-rule text-ink"}`}
+              className={`grid h-5 w-5 shrink-0 place-items-center rounded text-[11px] font-bold ${diff > 0 ? "bg-field text-paper" : diff < 0 ? "bg-brick text-paper" : "bg-rule text-ink"}`}
             >
               {diff > 0 ? "W" : diff < 0 ? "L" : "T"}
             </span>

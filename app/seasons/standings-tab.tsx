@@ -75,7 +75,7 @@ export function SeasonStandings({ season }: { season: SeasonInput }) {
                   {r.place === 1 ? (
                     <span className="rounded-full bg-gold px-2 py-0.5 text-xs font-bold text-ink">Champion</span>
                   ) : r.place === teams ? (
-                    <span className="rounded-full bg-brick px-2 py-0.5 text-xs font-bold text-white">Last</span>
+                    <span className="rounded-full bg-brick px-2 py-0.5 text-xs font-bold text-paper">Last</span>
                   ) : r.place ? (
                     <span className="font-semibold">{ordinal(r.place)}</span>
                   ) : (

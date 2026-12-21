@@ -114,17 +114,25 @@ export type SeasonData = {
   weeks: Map<number, Matchup[]>; // every fully scored week
 };
 
+// Weeks already fetched, per league. A scored week stops changing once a later one is scored, so a refresh fetches
+// only the newest week it holds (for late stat corrections) and anything after it.
+const heldWeeks = new Map<string, Map<number, Matchup[]>>();
+
 async function fetchSeason(league: League): Promise<SeasonData> {
   const base = `${API}/league/${league.league_id}`;
   const weekNums = Array.from({ length: Number(league.settings.last_scored_leg ?? 0) }, (_, i) => i + 1);
+  const held = heldWeeks.get(league.league_id);
+  const newest = held?.size ? Math.max(...held.keys()) : 0;
   const [users, rosters, winners, losers, lists] = await Promise.all([
     get<User[]>(`${base}/users`),
     get<Roster[]>(`${base}/rosters`),
     get<BracketMatch[]>(`${base}/winners_bracket`),
     get<BracketMatch[]>(`${base}/losers_bracket`),
-    Promise.all(weekNums.map((w) => get<Matchup[]>(`${base}/matchups/${w}`))),
+    Promise.all(weekNums.map((w) => (w < newest && held!.has(w) ? held!.get(w)! : get<Matchup[]>(`${base}/matchups/${w}`)))),
   ]);
-  return { league, users, rosters, winners: winners ?? [], losers: losers ?? [], weeks: new Map(weekNums.map((w, i) => [w, lists[i]])) };
+  const weeks = new Map(weekNums.map((w, i) => [w, lists[i]]));
+  heldWeeks.set(league.league_id, weeks);
+  return { league, users, rosters, winners: winners ?? [], losers: losers ?? [], weeks };
 }
 
 /**

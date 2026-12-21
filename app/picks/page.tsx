@@ -23,7 +23,10 @@ export default function PickBoard() {
   const season = chosen ?? seasons[0];
   const pastSeason = past.find((s) => s.season === season);
   const selector = (
-    <Segmented label="Draft season" display value={season} onChange={setChosen} dividerAt={past.length || undefined} options={[...past.map((s) => s.season), ...seasons].map((s) => [s, s] as const)} />
+    // one row that scrolls sideways on a phone, rather than five years wrapping into two
+    <div className="-mx-4 max-w-[calc(100%+2rem)] overflow-x-auto px-4 sm:mx-0 sm:max-w-full sm:px-0">
+      <Segmented label="Draft season" display scroll value={season} onChange={setChosen} dividerAt={past.length || undefined} options={[...past.map((s) => s.season), ...seasons].map((s) => [s, s] as const)} />
+    </div>
   );
 
   if (pastSeason)

@@ -26,7 +26,6 @@ export type Team = {
 // Sleeper splits points into an integer and a hundredths part.
 const pts = (whole = 0, dec = 0) => whole + dec / 100;
 
-/** Rosters joined with their owners, sorted by standings (wins, then points for). */
 /** A team's name: the one its manager set, else "Team Jake" from the manager list, else the Sleeper username. */
 export const teamName = (u: Pick<User, "display_name" | "metadata">) => {
   const known = managerFor(u.display_name);
@@ -122,8 +121,6 @@ export function useHistory() {
   const myOwner = (me ? byRoster.get(me)?.roster.owner_id : undefined) ?? undefined;
   return { ...data, who, myOwner, players: players.data, error: raw.error, isLoading: !data || !players.data || !teams };
 }
-
-/** Lowercase letters and digits only, so “Why not me” matches why not me. */
 
 export { fmtMargin, fmtPts, fmtSigned, inSentence } from "./format";
 

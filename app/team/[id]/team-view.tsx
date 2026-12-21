@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useIdentity } from "@/components/identity";
 import { ManagerFile } from "@/components/manager-file";
 import { Avatar, Card, ErrorCard, Loading, PlayerRow, SectionTitle } from "@/components/ui";
-import { fmtPts, ordinal, record, usePickTable, useTeams } from "@/lib/league";
+import { fmtPts, inSentence, ordinal, record, usePickTable, useTeams } from "@/lib/league";
 import { usePlayers } from "@/lib/sleeper";
 
 import { POSITIONS as POS_ORDER } from "@/lib/format";
@@ -41,17 +41,39 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
   })).filter((g) => g.ids.length);
   const unknownBench = players ? bench.filter((id) => !POS_ORDER.includes(players[id]?.p ?? "")) : [];
 
-  // Kickers and team defenses would skew the dynasty age signal
-  const ages = (r.players ?? [])
-    .filter((id) => !["K", "DEF"].includes(players?.[id]?.p ?? ""))
-    .map((id) => players?.[id]?.a)
-    .filter((a): a is number => !!a);
-  const avgAge = ages.length ? (ages.reduce((s, a) => s + a, 0) / ages.length).toFixed(1) : "–";
-  const counts = POS_ORDER.slice(0, 4).map((pos) => [pos, (r.players ?? []).filter((id) => players?.[id]?.p === pos).length] as const);
+  // A roster's average age (kickers and team defenses would skew the dynasty age signal) and its QB/RB/WR/TE counts
+  const shape = (ids: string[]) => {
+    const ages = ids
+      .filter((id) => !["K", "DEF"].includes(players?.[id]?.p ?? ""))
+      .map((id) => players?.[id]?.a)
+      .filter((a): a is number => !!a);
+    return {
+      age: ages.length ? ages.reduce((s, a) => s + a, 0) / ages.length : null,
+      counts: POS_ORDER.slice(0, 4).map((pos) => [pos, ids.filter((id) => players?.[id]?.p === pos).length] as const),
+    };
+  };
+  const { age, counts } = shape(r.players ?? []);
+  const avgAge = age == null ? "–" : age.toFixed(1);
 
   const owned = picks.cells?.filter((c) => c.owner === rosterId) ?? [];
   const owed = picks.cells?.filter((c) => c.original === rosterId && c.owner !== rosterId) ?? [];
   const isMine = me === rosterId;
+  // Scouting a rival: how this roster differs from yours, for sizing up a trade
+  const myTeam = me != null && !isMine ? byRoster.get(me) : undefined;
+  const versus = (() => {
+    if (!myTeam || !players) return undefined;
+    const mine = shape(myTeam.roster.players ?? []);
+    const signed = (n: number) => `${n > 0 ? "+" : "−"}${Math.abs(n)}`;
+    const parts: string[] = [];
+    if (age != null && mine.age != null && Math.abs(age - mine.age) >= 0.1)
+      parts.push(`${Math.abs(age - mine.age).toFixed(1)} yrs ${age > mine.age ? "older" : "younger"}`);
+    counts.forEach(([pos, n], i) => n !== mine.counts[i][1] && parts.push(`${signed(n - mine.counts[i][1])} ${pos}`));
+    if (picks.cells) {
+      const d = owned.length - picks.cells.filter((c) => c.owner === me).length;
+      if (d) parts.push(`${Math.abs(d)} ${d > 0 ? "more" : "fewer"} ${Math.abs(d) === 1 ? "pick" : "picks"}`);
+    }
+    return parts.length ? parts.join(" · ") : "Same shape as yours";
+  })();
   const filled = starters.filter((id) => id !== "0").length;
   const sparse = filled < slots.length / 2; // bye week or abandoned lineup: don't lead with a wall of empty rows
   const slotList = (
@@ -118,6 +140,11 @@ export function TeamView({ rosterId, embedded = false }: { rosterId: number; emb
             Trades and pickups
           </Link>
         </div>
+        {versus && myTeam && (
+          <p className="mt-2 text-xs text-muted">
+            <span className="font-semibold text-ink">Next to {inSentence(myTeam.name)}:</span> {versus}
+          </p>
+        )}
       </header>
 
       {/* One grid so phone order (picks first, for trade research) matches DOM order; desktop puts picks/taxi/IR in the side column. */}

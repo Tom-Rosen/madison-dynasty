@@ -73,7 +73,7 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
 
   const open = phase === "split";
   return (
-    <main className={`relative h-dvh overflow-hidden ${chosen ? "gate-leaving" : ""}`}>
+    <main className={`site relative h-dvh overflow-hidden bg-paper ${chosen ? "gate-leaving" : ""}`}>
       <div className="gate-map absolute inset-0 overflow-hidden">
         <PixelMap onDone={() => setMapDone(true)} />
       </div>
@@ -81,12 +81,13 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
       <div className="gate-panel absolute inset-0 grid place-items-center">
         {/* the title waits behind the deck and shows once the curtain parts, on a sign drawn like the map */}
         <PixelFrame
-          className={`max-w-[56vw] transition-opacity duration-500 translate-y-[14dvh] md:max-w-xl ${
+          glass
+          className={`max-w-[56vw] transition-opacity duration-500 translate-y-[14dvh] md:max-w-md ${
             open || error ? "opacity-100 delay-300" : "pointer-events-none opacity-0"
           }`}
-          inner="flex flex-col items-center px-4 py-5 text-center md:px-12 md:py-8"
+          inner="flex flex-col items-center px-4 py-4 text-center md:px-8 md:py-6"
         >
-          <h1 className="font-pixel text-[46px] uppercase leading-[0.8] sm:text-6xl md:text-[96px]">
+          <h1 className="font-pixel text-[40px] uppercase leading-[0.8] sm:text-5xl md:text-[72px]">
             Madison
             <br />
             Dynasty
@@ -97,13 +98,13 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
               Sleeper isn’t answering, so the teams can’t load right now. Try again in a minute, or continue as guest.
             </p>
           ) : (
-            <p className="mt-4 flex items-center gap-2 font-pixel text-xl uppercase text-brick md:mt-6 md:text-3xl">
+            <p className="mt-4 flex items-center gap-2 font-pixel text-xl uppercase text-brick md:mt-5 md:text-2xl">
               <PixelArrow /> Pick your team <PixelArrow flip />
             </p>
           )}
           <button
             onClick={() => enter("guest")}
-            className="mt-3 text-xs font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink md:mt-5 md:text-sm"
+            className="mt-3 text-xs font-medium text-muted underline decoration-rule underline-offset-4 hover:text-ink md:mt-4 md:text-sm"
           >
             Just here to judge? Continue as guest
           </button>
@@ -121,8 +122,8 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
                 >
                   <button
                     onClick={() => enter(String(t.rosterId))}
-                    className={`group pointer-events-auto block w-[72px] text-left transition duration-300 md:w-[92px] ${
-                      mine ? "scale-125" : chosen ? "opacity-0" : "motion-safe:hover:scale-110"
+                    className={`gate-card group pointer-events-auto block w-[72px] text-left transition duration-300 md:w-[92px] ${
+                      mine ? "scale-125" : chosen ? "opacity-0" : "motion-safe:hover:scale-110 motion-safe:focus-visible:scale-110"
                     }`}
                   >
                     <PixelFrame inner="p-1">
@@ -153,12 +154,22 @@ function Login({ onChoose }: { onChoose: (v: string) => void }) {
   );
 }
 
-/** A box drawn like the map: stepped pixel corners, an ink outline and a hard shadow. */
-function PixelFrame({ children, className = "", inner = "" }: { children: ReactNode; className?: string; inner?: string }) {
+/** A box drawn like the map: stepped pixel corners, an ink outline and a hard shadow. Glass: see-through and
+ *  blurred instead, with the outline drawn as a ring and no shadow (a filter above it would stop the blur). */
+function PixelFrame({ children, className = "", inner = "", glass = false }: { children: ReactNode; className?: string; inner?: string; glass?: boolean }) {
+  if (glass)
+    return (
+      <div className={className}>
+        <div className="pixel-corners relative bg-paper/50 p-[3px] backdrop-blur-md">
+          <div aria-hidden className="pixel-ring absolute inset-0 bg-ink" />
+          <div className={`relative ${inner}`}>{children}</div>
+        </div>
+      </div>
+    );
   return (
-    <div className={`[filter:drop-shadow(3px_3px_0_var(--color-ink))] ${className}`}>
+    <div className={`[filter:drop-shadow(3px_3px_0_#000)] ${className}`}>
       <div className="pixel-corners bg-ink p-[3px]">
-        <div className={`pixel-corners bg-card ${inner}`}>{children}</div>
+        <div className={`pixel-corners frost ${inner}`}>{children}</div>
       </div>
     </div>
   );

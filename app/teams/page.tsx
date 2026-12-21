@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useIdentity } from "@/components/identity";
 import { MeetTheManagers } from "@/components/meet-the-managers";
@@ -7,11 +8,11 @@ import { record, useTeams, type Team } from "@/lib/league";
 import { managerFor } from "@/lib/managers";
 import { TeamView } from "../team/[id]/team-view";
 
-/** Every team in standings order; tap one to open its roster, picks and career. Yours starts open. */
+/** Every team in standings order; tap one to open its roster, picks and career. All start closed, so rivals are a tap away. */
 export default function Teams() {
   const { me } = useIdentity();
   const { teams, error, isLoading } = useTeams();
-  const [open, setOpen] = useState<Set<number>>(() => new Set(me ? [me] : []));
+  const [open, setOpen] = useState<Set<number>>(() => new Set());
 
   if (error) return <ErrorCard error={error} />;
   if (isLoading || !teams) return <Loading />;
@@ -79,6 +80,10 @@ function TeamRow({ team: t, mine, open, onToggle }: { team: Team; mine: boolean;
       {/* Mounted only when open: each team view is a full page of rows */}
       {open && (
         <div id={panel} className="animate-rise pb-8 pt-2">
+          {/* the team's own page has a link worth dropping in the group chat */}
+          <Link href={`/team/${t.rosterId}`} className="mb-3 inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-ink underline underline-offset-4">
+            Open {mine ? "your" : "the full"} team page <span aria-hidden>→</span>
+          </Link>
           <TeamView rosterId={t.rosterId} embedded />
         </div>
       )}

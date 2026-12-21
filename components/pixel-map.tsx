@@ -2,7 +2,7 @@
 // The login backdrop: downtown Madison from OpenStreetMap data (components/madison-map.ts), painted small onto a hidden
 // canvas, then shown as dithered pixels that light up in a gold wave from the Capitol. The lakes keep glinting after.
 import { useEffect, useRef } from "react";
-import { AVENUES, CAMP_RANDALL, MENDOTA, MONONA, PARKS, POINTS, STATE_ST, STREETS, WINGRA, YAHARA } from "./madison-map";
+import { AVENUES, CAMP_RANDALL, MENDOTA, MONONA, PARKS, POINTS, STREETS, WINGRA, YAHARA } from "./madison-map";
 
 const VIEW = { x: -60, y: 0, w: 1000, h: 750 }; // the data's frame
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]; // 4x4 ordered-dither thresholds
@@ -10,6 +10,9 @@ const SPREAD = 40; // how far the dither pushes a color before snapping it to th
 const WAVE = 950; // ms for the wave to cross the map
 const FLASH = 130; // ms each pixel shows gold before its real color
 const CAP = 0.5; // the Capitol's size against the map
+const REACH = 7; // cells around the pointer that turn to type
+const TRAIL = 1200; // ms for a cell of the wake to cool back to a pixel
+const GLYPHS = " .:-=+*#%@"; // thin to thick, by heat
 
 type RGB = [number, number, number];
 const hex = (h: string): RGB => {
@@ -20,9 +23,11 @@ const mix = (a: RGB, b: RGB, t: number): RGB => [0, 1, 2].map((i) => Math.round(
 const css = ([r, g, b]: RGB) => `rgb(${r},${g},${b})`;
 
 function palette() {
-  const v = (name: string) => hex(getComputedStyle(document.documentElement).getPropertyValue(`--color-${name}`) || "#000");
-  const [paper, rule, lakeSoft, lake, ink, muted, brick, gold, field, fieldSoft, card] =
-    ["paper", "rule", "lake-soft", "lake", "ink", "muted", "brick", "gold", "field", "field-soft", "card"].map(v);
+  // The site's night palette (the grain gradient's black, reds and cream, with blue lakes), fixed here rather than read from the CSS
+  // tokens: inside the site several tokens are see-through, and every map pixel needs a solid color.
+  const [paper, rule, lakeSoft, lake, ink, muted, brick, gold, field, fieldSoft, card] = [
+    "#121212", "#2a2626", "#0f1d29", "#2f6684", "#d7cbc6", "#8a807b", "#ff3b30", "#d9b24a", "#62c093", "#1c211d", "#ede6e1",
+  ].map(hex);
   return {
     // index 0 is bare paper (left undrawn); WATER marks the indexes that glint
     colors: [paper, rule, lakeSoft, mix(lakeSoft, lake, 0.35), mix(lakeSoft, lake, 0.65), lake, ink, muted, brick, gold, field, fieldSoft,
@@ -67,7 +72,6 @@ function paint(g: CanvasRenderingContext2D, s: number, p: ReturnType<typeof pale
   };
   line(STREETS, mix(p.paper, p.ink, 0.3), min(0.7));
   line(AVENUES, mix(p.paper, p.ink, 0.6), min(1.5));
-  line(STATE_ST, p.brick, min(3.2));
   g.fillStyle = css(p.paper);
   g.fill(new Path2D(CAMP_RANDALL));
   line(CAMP_RANDALL, p.ink, min(1.2));
@@ -109,9 +113,13 @@ export function PixelMap({ className = "", onDone }: { className?: string; onDon
     let raf = 0;
     let timer = 0;
     let revealed = false; // after the first wave, redraws (on resize) appear at once
+    let wakeRaf = 0;
+    let onMove = (_e: PointerEvent) => {};
 
     const draw = () => {
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(wakeRaf);
+      wakeRaf = 0;
       clearInterval(timer);
       const box = canvas.parentElement!.getBoundingClientRect();
       if (!box.width || !box.height) return;
@@ -165,6 +173,7 @@ export function PixelMap({ className = "", onDone }: { className?: string; onDon
       // the exit dive zooms the container, aimed at the dome (the canvas is centered in it)
       canvas.parentElement!.style.transformOrigin =
         `${(box.width - cols * cell) / 2 + ccol * cell}px ${(box.height - rows * cell) / 2 + (crow - 60 * CAP * s) * cell}px`;
+      const heat = new Float32Array(n); // the pointer's wake: 1 under it, cooling to 0
       const put = (i: number, fill: string) => {
         ctx.fillStyle = fill;
         ctx.fillRect((i % cols) * cs, ((i / cols) | 0) * cs, cs - gap, cs - gap);
@@ -177,12 +186,63 @@ export function PixelMap({ className = "", onDone }: { className?: string; onDon
         timer = window.setInterval(() => {
           for (let k = 0; k < 3; k++) {
             const i = water[(Math.random() * water.length) | 0];
+            if (heat[i]) continue;
             put(i, css(p.card));
-            setTimeout(() => put(i, fills[idx[i]]), 450);
+            setTimeout(() => heat[i] || put(i, fills[idx[i]]), 450);
           }
         }, 90);
       };
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // The wake: cells near the pointer become characters in their own color, thick under it, thinning as they cool
+      ctx.font = `bold ${Math.round(cs * 1.3)}px ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const hot = new Set<number>();
+      const gold = css(p.gold);
+      let last = 0;
+      const cool = (now: number) => {
+        const dt = (now - last) / TRAIL;
+        last = now;
+        for (const i of hot) {
+          const x = (i % cols) * cs, y = ((i / cols) | 0) * cs;
+          ctx.clearRect(x, y, cs, cs);
+          heat[i] = Math.max(0, heat[i] - dt);
+          if (!heat[i]) {
+            hot.delete(i);
+            if (idx[i]) put(i, fills[idx[i]]);
+            continue;
+          }
+          ctx.fillStyle = heat[i] > 0.85 ? gold : fills[idx[i] || 1];
+          ctx.fillText(GLYPHS[Math.ceil(heat[i] * (GLYPHS.length - 1))], x + cs / 2, y + cs / 2);
+        }
+        wakeRaf = hot.size ? requestAnimationFrame(cool) : 0;
+      };
+      const warm = (cx: number, cy: number) => {
+        for (let y = Math.max(0, Math.floor(cy - REACH)); y <= Math.min(rows - 1, cy + REACH); y++)
+          for (let x = Math.max(0, Math.floor(cx - REACH)); x <= Math.min(cols - 1, cx + REACH); x++) {
+            const h = 1 - Math.hypot(x - cx, y - cy) / REACH;
+            if (h <= 0) continue;
+            const i = y * cols + x;
+            heat[i] = Math.max(heat[i], h);
+            hot.add(i);
+          }
+      };
+      let prev: [number, number] | null = null;
+      onMove = (e) => {
+        if (still || !revealed) return;
+        const r = canvas.getBoundingClientRect(); // scales with the exit dive's zoom too
+        const cx = ((e.clientX - r.left) / r.width) * cols, cy = ((e.clientY - r.top) / r.height) * rows;
+        // fill in between events, so a fast flick leaves an unbroken wake
+        const [px0, py0] = prev ?? [cx, cy];
+        const steps = Math.max(1, Math.ceil(Math.hypot(cx - px0, cy - py0) / (REACH / 2)));
+        for (let k = 1; k <= steps; k++) warm(px0 + ((cx - px0) * k) / steps, py0 + ((cy - py0) * k) / steps);
+        prev = [cx, cy];
+        if (!wakeRaf) {
+          last = performance.now();
+          wakeRaf = requestAnimationFrame(cool);
+        }
+      };
 
       if (still || revealed) {
         for (let i = 0; i < n; i++) if (idx[i]) put(i, fills[idx[i]]);
@@ -204,7 +264,6 @@ export function PixelMap({ className = "", onDone }: { className?: string; onDon
           : (Math.hypot(x - ccol, y - crow) / far) * WAVE + jitter;
       }
       const order = Array.from({ length: n }, (_, i) => i).filter((i) => idx[i]).sort((a, b) => delay[a] - delay[b]);
-      const gold = css(p.gold);
       let next = 0;
       let lit: number[] = [];
       const start = performance.now();
@@ -231,9 +290,13 @@ export function PixelMap({ className = "", onDone }: { className?: string; onDon
       pending = requestAnimationFrame(draw);
     });
     ro.observe(canvas.parentElement!);
+    const move = (e: PointerEvent) => onMove(e);
+    window.addEventListener("pointermove", move, { passive: true });
     return () => {
       ro.disconnect();
+      window.removeEventListener("pointermove", move);
       cancelAnimationFrame(raf);
+      cancelAnimationFrame(wakeRaf);
       cancelAnimationFrame(pending);
       clearInterval(timer);
     };

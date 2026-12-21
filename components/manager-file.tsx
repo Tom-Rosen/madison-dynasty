@@ -30,7 +30,7 @@ export function ManagerFile({ ownerId }: { ownerId: string }) {
           <span key={s} className="rounded-full bg-gold px-2.5 py-1 text-xs font-bold text-ink">Champion {s}</span>
         ))}
         {c.lasts.map((s) => (
-          <span key={s} className="rounded-full bg-brick px-2.5 py-1 text-xs font-bold text-white">Last place {s}</span>
+          <span key={s} className="rounded-full bg-brick px-2.5 py-1 text-xs font-bold text-paper">Last place {s}</span>
         ))}
         {!c.titles.length && !c.lasts.length && <p className="text-sm text-muted">No hardware yet, good or bad. The cabinet is waiting.</p>}
       </div>

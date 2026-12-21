@@ -19,7 +19,7 @@ export default function HallOfFamePage() {
   const shown = bowls.find((b) => b.s.season === open && b.bowl);
   return (
     <>
-      <PageHeader title="Hall of Fame">
+      <PageHeader title="Records">
         {n} {n === 1 ? "season" : "seasons"} on Sleeper, {book.games} games, {Math.round(book.points).toLocaleString("en-US")} points. The record book only gets longer, and so do the grudges.
       </PageHeader>
 
