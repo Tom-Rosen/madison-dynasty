@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   bracketTree,
   fromLabel,
@@ -74,6 +74,16 @@ export function PlayoffSections({ playoffs, byRoster, me }: { playoffs: Playoffs
     setOpen(undefined);
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-game="${from}"]`)?.focus());
   };
+  // A click anywhere outside the box score closes it. Clicks on a game are left to select(), which switches or toggles;
+  // focus stays where the click put it rather than jumping back up to the bracket.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: MouseEvent) => {
+      if (!(e.target as Element).closest?.("#playoff-game, [data-game]")) setOpen(undefined);
+    };
+    document.addEventListener("click", outside);
+    return () => document.removeEventListener("click", outside);
+  }, [open]);
   const detail = (kind: Kind) => {
     const bracket = kind === "winners" ? playoffs.winners : playoffs.losers;
     const match = open?.kind === kind ? bracket.find((x) => x.m === open.m) : undefined;

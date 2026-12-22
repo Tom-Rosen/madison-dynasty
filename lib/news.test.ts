@@ -39,6 +39,11 @@ test("headlines report the week, record scores, streaks and luck, only when the 
   const by = new Map(news.map((h) => [h.key, h]));
   assert.deepEqual([...by.keys()], ["week", "record-high", "record-low", "streaks", "luck"]);
   assert.equal(by.get("week")!.title, "Team 1 drops 200.0"); // trailing period trimmed mid-sentence
+  // Each story opens to a report: every game that week, the record book, every team's luck
+  assert.deepEqual(by.get("week")!.report!.rows.map((r) => [r.label, r.value]), [["Team 1 over Team 2", "200.0–140.0"], ["Team 3 over Team 4", "60.0–49.0"]]);
+  assert.deepEqual(by.get("record-high")!.report!.rows[0], { label: "1. Team 1", value: "200.0", note: "2026, week 4" });
+  assert.equal(by.get("luck")!.report!.rows.length, 4);
+  assert.deepEqual(by.get("streaks")!.report!.rows.map((r) => r.value), ["Won 4", "Lost 4", "Won 4", "Lost 4"]);
   assert.equal(by.get("record-high")!.title, "A new league record");
   assert.equal(by.get("streaks")!.title, "Team 1 has won 4 straight");
   // Team 3 wins every week with the league's 3rd-best score: 4–0 against a fair 1.3 wins
@@ -91,6 +96,9 @@ test("the offseason still has news: recent trades, notable cuts, the rookie draf
   assert.doesNotMatch(by.get("wire")!.body, /Taxi Kid|Old Star/);
   assert.equal(by.get("draft")!.title, "Team 3 takes First Guy first overall");
   assert.equal(by.get("champ")!.title, "Team 1 still holds the 2026 title");
+  assert.deepEqual(by.get("draft")!.report!.rows.map((r) => r.label), ["1.01 Team 3", "1.02 Team 4"]);
+  assert.deepEqual(by.get("wire")!.report!.rows.map((r) => r.value), ["Star Back"]);
+  assert.deepEqual(by.get("champ")!.report!.rows.map((r) => r.label), ["Team 1", "Team 2"]);
 
   // With nothing recent, the latest trade still makes the page
   const quiet = headlines(offseason, [offseason, last], players, name, { trades: [trade("t-old", 60)], pickups: [] } as unknown as GradedMoves, undefined, now);

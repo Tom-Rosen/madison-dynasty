@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { LEAGUE_ID } from "@/lib/config";
 import { useGrades, useHistory, useTeams } from "@/lib/league";
 import { headlines, type Headline } from "@/lib/news";
@@ -40,7 +40,81 @@ export function Headlines() {
       </div>
     );
   if (!news.length) return null;
-  return <Stories news={news} />;
+  return <Reader news={news} />;
+}
+
+/** Opens a story's report; every card on the page shares the one modal. */
+const OpenStory = createContext<(h: Headline) => void>(() => {});
+
+function Reader({ news }: { news: Headline[] }) {
+  const [open, setOpen] = useState<Headline>();
+  return (
+    <OpenStory.Provider value={setOpen}>
+      <Stories news={news} />
+      {open && <StoryModal h={open} onClose={() => setOpen(undefined)} />}
+    </OpenStory.Provider>
+  );
+}
+
+// Where each story's link goes, named the way the tabs are
+const PAGE: [RegExp, string][] = [[/^\/seasons/, "Seasons"], [/^\/history/, "Records"], [/^\/transactions/, "Moves"], [/^\/picks/, "Picks"], [/^\/team\//, "the team page"]];
+const pageName = (href: string) => PAGE.find(([re]) => re.test(href))?.[1] ?? "the full page";
+
+/**
+ * A story's short report in a native modal dialog, which brings focus trapping, Escape to close and focus return
+ * for free. A click on the dimmed backdrop closes it too.
+ */
+function StoryModal({ h, onClose }: { h: Headline; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  // No close() on cleanup: its close event would clear the story again (React mounts twice in development), and
+  // removing the element already ends the modal
+  useEffect(() => {
+    if (!ref.current!.open) ref.current!.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && ref.current!.close()}
+      aria-labelledby="story-title"
+      className="frost m-auto max-h-[85svh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-rule p-0 text-ink shadow-[0_40px_80px_-30px_rgb(0_0_0/0.9)] backdrop:bg-black/60 backdrop:backdrop-blur-sm open:animate-rise"
+    >
+      <div className="p-6 sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <span className="smallcaps rounded-full border border-rule px-3 py-1.5 text-muted">{h.tag}</span>
+          <button type="button" onClick={() => ref.current!.close()} aria-label="Close" className="-m-2 grid h-10 w-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-ink/10 hover:text-ink">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+              <path d="M3 3l10 10M13 3L3 13" />
+            </svg>
+          </button>
+        </div>
+        <h2 id="story-title" className="mt-4 font-display text-3xl font-semibold leading-[1.05] tracking-tight text-balance">{h.title}</h2>
+        <p className="mt-3 text-muted text-pretty">{h.body}</p>
+        {h.report && h.report.rows.length > 0 && (
+          <section className="mt-6">
+            <h3 className="smallcaps border-b border-rule pb-2 text-muted">{h.report.heading}</h3>
+            <ul>
+              {h.report.rows.map((r, i) => (
+                <li key={i} className="flex items-baseline justify-between gap-4 border-b border-rule/70 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{r.label}</span>
+                    {r.note && <span className="block text-xs text-muted">{r.note}</span>}
+                  </span>
+                  <span className="shrink-0 text-right tabular-nums">{r.value}</span>
+                </li>
+              ))}
+            </ul>
+            {h.report.note && <p className="mt-3 text-sm text-muted text-pretty">{h.report.note}</p>}
+          </section>
+        )}
+        {h.href && (
+          <Link href={h.href} className="mt-6 inline-flex items-center gap-2 rounded-full bg-brick px-4 py-2.5 text-sm font-semibold text-paper transition hover:brightness-110">
+            Go to {pageName(h.href)} <span aria-hidden>→</span>
+          </Link>
+        )}
+      </div>
+    </dialog>
+  );
 }
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -87,6 +161,7 @@ function Deck({ news }: { news: Headline[] }) {
   const prev = useRef<HTMLButtonElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const n = news.length;
+  const read = useContext(OpenStory);
 
   useEffect(() => {
     const s = row.current!;
@@ -166,14 +241,10 @@ function Deck({ news }: { news: Headline[] }) {
               <span className="smallcaps rounded-full border border-rule px-3 py-1.5 text-right text-muted">{h.tag}</span>
             </div>
             <h3 className="mt-6 font-display text-2xl font-semibold leading-[1.05] tracking-tight text-balance [overflow-wrap:anywhere]">
-              {h.href ? (
-                // The link stretches over the whole card
-                <Link href={h.href} className="decoration-brick/50 decoration-2 underline-offset-4 after:absolute after:inset-0 group-hover:underline">
-                  {h.title}
-                </Link>
-              ) : (
-                h.title
-              )}
+              {/* The button stretches over the whole card */}
+              <button type="button" onClick={() => read(h)} aria-haspopup="dialog" className="text-left decoration-brick/50 decoration-2 underline-offset-4 after:absolute after:inset-0 after:rounded-2xl group-hover:underline">
+                {h.title}
+              </button>
             </h3>
             <p className="mt-3 text-sm text-muted text-pretty">{h.body}</p>
             <span ref={(el) => { shades.current[i] = el; }} aria-hidden className="pointer-events-none absolute inset-0 bg-black opacity-0" />
@@ -189,32 +260,26 @@ function Deck({ news }: { news: Headline[] }) {
  * The lead runs large across the full width; the rest share ruled columns.
  */
 function Story({ h, lead = false }: { h: Headline; lead?: boolean }) {
-  const inner = (
-    <>
+  const read = useContext(OpenStory);
+  return (
+    <div className={`group relative animate-rise border-b border-rule ${lead ? "pb-6 pt-2" : "py-5"}`}>
       <h3
         className={`font-display font-semibold tracking-tight text-balance [overflow-wrap:anywhere] ${
           lead ? "text-3xl leading-[1.05] sm:text-4xl" : "text-xl leading-tight"
-        } ${h.href ? "decoration-brick/50 decoration-2 underline-offset-4 group-hover:underline" : ""}`}
+        }`}
       >
-        {h.title}
+        {/* The button stretches over the whole story */}
+        <button type="button" onClick={() => read(h)} aria-haspopup="dialog" className="text-left decoration-brick/50 decoration-2 underline-offset-4 after:absolute after:inset-0 group-hover:underline">
+          {h.title}
+        </button>
       </h3>
       <p className={`mt-2 max-w-prose text-muted text-pretty ${lead ? "text-base sm:text-lg" : "text-sm"}`}>{h.body}</p>
       <p className="smallcaps mt-3 text-muted">
         {h.tag}
-        {h.href && (
-          <span aria-hidden className="ml-1.5 inline-block text-muted transition-transform group-hover:translate-x-0.5">
-            →
-          </span>
-        )}
+        <span aria-hidden className="ml-1.5 inline-block text-muted transition-transform group-hover:translate-x-0.5">
+          →
+        </span>
       </p>
-    </>
-  );
-  const cls = `group block animate-rise border-rule ${lead ? "border-b pb-6 pt-2" : "border-b py-5"}`;
-  return h.href ? (
-    <Link href={h.href} className={cls}>
-      {inner}
-    </Link>
-  ) : (
-    <div className={cls}>{inner}</div>
+    </div>
   );
 }

@@ -1,11 +1,13 @@
 // Headlines for the News tab, written straight from league data. Pure (no React, no fetch) so it runs under `node --test`.
-import { fmtMargin, fmtPts, inSentence, ordinal } from "./format.ts";
+import { fmtMargin, fmtPts, fmtSigned, inSentence, ordinal, pickLabel } from "./format.ts";
 import { badgerBowl } from "./badger-bowl.ts";
-import { form, outlook, tradeLine, type TradeGrade } from "./moves.ts";
-import { luck as luckOf, margin, runs, seasonGames, weekReport, type Game, type SeasonInput } from "./stats.ts";
+import { form, outlook, tradeLine, type Asset, type TradeGrade } from "./moves.ts";
+import { luck as luckOf, margin, runs, seasonGames, weekGames, weekReport, type Game, type SeasonInput } from "./stats.ts";
 import type { DraftPick, Players, Transaction } from "./sleeper";
 
-export type Headline = { key: string; tag: string; title: string; body: string; href?: string };
+/** The longer read behind a story, shown when it's opened: a small table and an optional closing line. */
+export type Report = { heading: string; rows: { label: string; value: string; note?: string }[]; note?: string };
+export type Headline = { key: string; tag: string; title: string; body: string; href?: string; report?: Report };
 export type GradedMoves = {
   trades: { t: Transaction; g: TradeGrade }[];
   pickups: { t: Transaction; rid: number; started: number }[];
@@ -60,6 +62,18 @@ export function headlines(
   now = Date.now()
 ): Headline[] {
   const N = (rid: number) => inSentence(teamName(rid));
+  const who = (id: string) => players[id]?.n ?? "a player";
+  const asset = (a: Asset) =>
+    a.kind === "player" ? who(a.id) : a.kind === "pick" ? `${a.season} round ${a.round} pick${a.player ? ` (${who(a.player)})` : ""}` : `$${a.amount} FAAB`;
+  const haul = (g: TradeGrade): Report => ({
+    heading: "What each side got",
+    rows: g.sides.map((x) => ({
+      label: N(x.rid),
+      value: x.tier ? [x.tier.grade, x.tier.label].filter(Boolean).join(" · ") : "Too early to say",
+      note: x.assets.map(asset).join(", ") || "Nothing of note",
+    })),
+    note: "Grades count lineup points since the deal plus what each player and pick is likely worth from here.",
+  });
   const out: Headline[] = [];
   const week = season.lastWeek;
   const rep = week ? weekReport(season, week, players) : undefined;
@@ -76,10 +90,30 @@ export function headlines(
         (rep.closest !== rep.blowout ? `Closest call: ${N(cw.rid)} edged ${N(cl.rid)} by ${fmtMargin(margin(rep.closest))}. ` : "") +
         `Low score: ${N(rep.low.rid)} with ${fmtPts(rep.low.pts)}.`,
       href: "/seasons/",
+      report: {
+        heading: `Every game, week ${week}`,
+        rows: weekGames(season, week).map((g) => {
+          const [w, l] = winner(g);
+          return { label: `${N(w.rid)} over ${N(l.rid)}`, value: `${fmtPts(w.pts)}–${fmtPts(l.pts)}` };
+        }),
+        note:
+          rep.worstCall &&
+          `Worst lineup call: ${N(rep.worstCall.rid)} benched ${who(rep.worstCall.benched.id)} (${fmtPts(rep.worstCall.benched.pts)})` +
+            (rep.worstCall.started ? ` and started ${who(rep.worstCall.started.id)} (${fmtPts(rep.worstCall.started.pts)}).` : "."),
+      },
     });
 
     // Where this week's best and worst scores land among every score since the league moved to Sleeper
-    const scores = all.flatMap(seasonGames).flatMap((g) => [g.a.pts, g.b.pts]);
+    const book = all.flatMap(seasonGames).flatMap((g) => [g.a, g.b].map((x) => ({ rid: x.rid, pts: x.pts, season: g.season, week: g.week })));
+    const scores = book.map((b) => b.pts);
+    // shortcut: names past scores by roster's current team; wrong if a roster changed managers, fine while the league keeps its ten
+    const ranked = (best: boolean): Report => ({
+      heading: best ? "The league's best scores" : "The league's worst scores",
+      rows: [...book]
+        .sort((a, b) => (best ? b.pts - a.pts : a.pts - b.pts))
+        .slice(0, RECORD_RANK)
+        .map((b, i) => ({ label: `${i + 1}. ${N(b.rid)}`, value: fmtPts(b.pts), note: `${b.season}, week ${b.week}` })),
+    });
     const since = all[all.length - 1]?.season;
     const highRank = 1 + scores.filter((p) => p > rep.high.pts).length;
     const lowRank = 1 + scores.filter((p) => p < rep.low.pts).length;
@@ -90,6 +124,7 @@ export function headlines(
         title: highRank === 1 ? "A new league record" : `The ${ordinal(highRank)}-best score in league history`,
         body: `${N(rep.high.rid)}’s ${fmtPts(rep.high.pts)} in week ${week} ${highRank === 1 ? "tops" : "ranks among"} all ${scores.length} scores since ${since}.`,
         href: "/history/",
+        report: ranked(true),
       });
     if (lowRank <= RECORD_RANK)
       out.push({
@@ -98,6 +133,7 @@ export function headlines(
         title: lowRank === 1 ? "The worst score in league history" : `The ${ordinal(lowRank)}-worst score in league history`,
         body: `${N(rep.low.rid)} put up ${fmtPts(rep.low.pts)} in week ${week}. It’s in the record book now, forever.`,
         href: "/history/",
+        report: ranked(false),
       });
   }
 
@@ -112,6 +148,13 @@ export function headlines(
       title: hot ? `${N(hot[0])} has won ${hot[1].len} straight` : `${N(cold![0])} can’t buy a win`,
       body: hot ? (coldLine ? `At the other end, ${coldLine}` : "Nobody else is on a run worth mentioning.") : coldLine!,
       href: `/team/${(hot ?? cold)![0]}/`,
+      report: {
+        heading: "Every streak of two or more",
+        rows: runs
+          .filter(([, r]) => r.len >= 2)
+          .sort((a, b) => b[1].len - a[1].len)
+          .map(([rid, r]) => ({ label: N(rid), value: `${r.won ? "Won" : "Lost"} ${r.len}` })),
+      },
     });
   }
 
@@ -130,6 +173,11 @@ export function headlines(
           `${N(cursed.rid)} is ${cursed.r.w}–${cursed.r.l}, ${Math.abs(cursed.luck).toFixed(1)} wins worse; with an average schedule they’d be about ` +
           `${Math.round(cursed.fair)}–${cursed.games - Math.round(cursed.fair)}.`,
         href: "/seasons/",
+        report: {
+          heading: "Every team's luck",
+          rows: luck.map((x) => ({ label: N(x.rid), value: `${x.r.w}–${x.r.l}`, note: `${fmtSigned(x.luck, (n) => n.toFixed(1))} wins vs. an average schedule` })),
+          note: "Luck is real wins minus the wins a team’s scores would earn if it played everyone every week.",
+        },
       });
   }
 
@@ -144,6 +192,7 @@ export function headlines(
         title: `${N(w!.rid)} ${w!.tier!.grade === "A+" ? "robbed" : "outfoxed"} ${N(l!.rid)}`,
         body: `Counting points since and what’s still to come, the ${dated(heist.t.created)} deal is worth ${fmtPts(w!.value)} to ${N(w!.rid)} and ${fmtPts(l!.value)} to ${N(l!.rid)}.`,
         href: "/transactions/",
+        report: haul(heist.g),
       });
     }
     // Every trade from the last two weeks, or failing that the latest one
@@ -157,6 +206,7 @@ export function headlines(
         title: `${N(a)} and ${N(b)} make a trade`,
         body: tradeLine(x.g, x.t.transaction_id, N),
         href: "/transactions/",
+        report: haul(x.g),
       });
     }
 
@@ -183,13 +233,22 @@ export function headlines(
         title: top.cut ? `${N(top.rid)} cuts ${name}` : `${N(top.rid)} scoops up ${name}`,
         body: `${say(top)}.` + (more.length ? ` Also of note: ${more.slice(0, 2).map(say).join("; ")}.` : ""),
         href: "/transactions/",
+        report: {
+          heading: `Notable moves, last ${WIRE_DAYS} days`,
+          rows: wire.map((m) => ({
+            label: `${N(m.rid)} ${m.cut ? "cut" : "added"}`,
+            value: who(m.id),
+            note: [players[m.id]?.p, players[m.id]?.a && `age ${players[m.id]!.a}`, dated(m.t.created)].filter(Boolean).join(" · "),
+          })),
+        },
       });
     }
     // Kickers and defenses top the raw list every year; the best skill-position add is the better story.
-    const pickup = moves.pickups
+    const finds = moves.pickups
       .map((p) => ({ ...p, id: Object.keys(p.t.adds ?? {})[0] }))
-      .filter((p) => p.id && !["K", "DEF"].includes(players[p.id]?.p ?? ""))
-      .sort((a, b) => b.started - a.started)[0];
+      .filter((p) => p.id && p.started > 0 && !["K", "DEF"].includes(players[p.id]?.p ?? ""))
+      .sort((a, b) => b.started - a.started);
+    const pickup = finds[0];
     if (pickup && pickup.started > 0) {
       const bid = pickup.t.type === "waiver" ? pickup.t.settings?.waiver_bid : undefined;
       out.push({
@@ -198,6 +257,11 @@ export function headlines(
         title: `${N(pickup.rid)} found ${players[pickup.id]?.n ?? "a gem"} on the wire`,
         body: `Grabbed in week ${pickup.t.leg}${bid != null ? ` for $${bid}` : " as a free agent"}, and ${fmtPts(pickup.started)} points in the lineup since.`,
         href: "/transactions/",
+        report: {
+          heading: "The season's best pickups",
+          rows: finds.slice(0, 5).map((p) => ({ label: who(p.id), value: `${fmtPts(p.started)} pts`, note: `${N(p.rid)}, week ${p.t.leg}` })),
+          note: "Points count only while the player was in that team’s starting lineup.",
+        },
       });
     }
   }
@@ -206,13 +270,20 @@ export function headlines(
   if (!week) {
     if (draft?.status === "complete" && draft.picks.length) {
       const [first, second] = [...draft.picks].sort((a, b) => a.pick_no - b.pick_no);
-      const who = (p: DraftPick) => `${p.metadata.first_name} ${p.metadata.last_name}`;
+      const rookie = (p: DraftPick) => `${p.metadata.first_name} ${p.metadata.last_name}`;
       out.push({
         key: "draft",
         tag: `${season.season} rookie draft`,
-        title: `${N(first.roster_id)} takes ${who(first)} first overall`,
-        body: `${draft.picks.length} rookies off the board.` + (second ? ` ${N(second.roster_id)} went next with ${who(second)} (${second.metadata.position}).` : ""),
+        title: `${N(first.roster_id)} takes ${rookie(first)} first overall`,
+        body: `${draft.picks.length} rookies off the board.` + (second ? ` ${N(second.roster_id)} went next with ${rookie(second)} (${second.metadata.position}).` : ""),
         href: "/picks/",
+        report: {
+          heading: "The first round",
+          rows: [...draft.picks]
+            .filter((p) => p.round === 1)
+            .sort((a, b) => a.pick_no - b.pick_no)
+            .map((p) => ({ label: `${pickLabel(1, p.pick_no, season.owner.size)} ${N(p.roster_id)}`, value: rookie(p), note: [p.metadata.position, p.metadata.team].filter(Boolean).join(", ") })),
+        },
       });
     }
     const last = all.find((s) => Number(s.season) === Number(season.season) - 1);
@@ -224,6 +295,11 @@ export function headlines(
         title: `${N(bowl.winner.rid)} still holds the ${bowl.season} title`,
         body: `Beat ${N(bowl.loser.rid)} by ${fmtMargin(bowl.margin)} in the final. Everyone else has until next December to do something about it.`,
         href: "/history/",
+        report: {
+          heading: `The ${bowl.season} final`,
+          rows: [bowl.winner, bowl.loser].map((x) => ({ label: N(x.rid), value: fmtPts(x.pts), note: `${ordinal(x.seed)} seed, ${x.rec.w}–${x.rec.l} in the regular season` })),
+          note: bowl.mvp && `MVP: ${who(bowl.mvp.id)} with ${fmtPts(bowl.mvp.pts)}.`,
+        },
       });
   }
   return out;
