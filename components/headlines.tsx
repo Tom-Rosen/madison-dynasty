@@ -169,19 +169,20 @@ function Deck({ news }: { news: Headline[] }) {
     const paint = () => {
       frame = 0;
       const left = s.scrollLeft, right = left + s.clientWidth;
-      let first = -1;
+      // The counter shows the card most in view (the leftmost on a tie), so mid-swipe it never drops back to 01
+      let top = 0, most = -1;
       cards.current.forEach((el, i) => {
         if (!el) return;
         const a = el.offsetLeft, w = el.offsetWidth;
         const seen = clamp((Math.min(right, a + w) - Math.max(left, a)) / w, 0, 1); // share of the card in view
-        if (first < 0 && seen > 0.9) first = i;
+        if (seen > most + 0.001) (most = seen), (top = i);
         const out = 1 - seen, side = a + w / 2 > (left + right) / 2 ? 1 : -1;
         el.style.transformOrigin = side > 0 ? "left center" : "right center";
         el.style.transform = `perspective(1200px) rotateY(${(-side * out * 28).toFixed(2)}deg) scale(${(1 - out * 0.08).toFixed(4)})`;
         shades.current[i]!.style.opacity = String((out * 0.55).toFixed(3));
       });
       const max = s.scrollWidth - s.clientWidth;
-      count.current!.textContent = pad2(Math.max(first, 0) + 1);
+      count.current!.textContent = pad2(top + 1);
       bar.current!.style.transform = `scaleX(${max > 0 ? (left / max).toFixed(4) : 1})`;
       prev.current!.disabled = left <= 1;
       next.current!.disabled = left >= max - 1;

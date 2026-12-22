@@ -8,6 +8,8 @@ export type SeasonInput = {
   season: string;
   leagueId: string;
   playoffStart: number;
+  playoffTeams?: number; // how many teams make the playoffs
+  tradeDeadline?: number; // the week trading locks, if the league has a deadline
   lastWeek: number; // last fully scored week
   slots: string[]; // starting slots in Sleeper's order (roster_positions without BN)
   owner: Map<number, string>; // roster_id → manager (Sleeper user_id)

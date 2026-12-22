@@ -101,6 +101,8 @@ export function useHistory() {
       leagueId: league.league_id,
       playoffStart: Number(league.settings.playoff_week_start ?? 15),
       lastWeek: Number(league.settings.last_scored_leg ?? 0),
+      playoffTeams: Number(league.settings.playoff_teams ?? 0) || undefined,
+      tradeDeadline: Number(league.settings.trade_deadline ?? 0) || undefined,
       slots: league.roster_positions.filter((p) => p !== "BN"),
       owner: new Map(rosters.map((r) => [r.roster_id, r.owner_id ?? `roster-${r.roster_id}`])),
       // shortcut: uses each season's final taxi/IR, not week-by-week; fine unless lots of taxi players get promoted mid-season

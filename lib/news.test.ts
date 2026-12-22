@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Matchup } from "./sleeper";
 import type { SeasonInput } from "./stats.ts";
-import { headlines, streaks, type GradedMoves } from "./news.ts";
+import { headlines, playoffRace, streaks, type GradedMoves } from "./news.ts";
 
 // Every week: 1 plays 2, 3 plays 4. Team 2 scores a lot but always meets team 1; team 3 scores little but always meets team 4.
 const week = (pts: [number, number, number, number]): Matchup[] =>
@@ -103,4 +103,42 @@ test("the offseason still has news: recent trades, notable cuts, the rookie draf
   // With nothing recent, the latest trade still makes the page
   const quiet = headlines(offseason, [offseason, last], players, name, { trades: [trade("t-old", 60)], pickups: [] } as unknown as GradedMoves, undefined, now);
   assert.deepEqual(quiet.map((h) => h.key), ["trade-t-old", "champ"]);
+});
+
+test("stories about what's coming: the trade deadline and the playoff race a week ahead, both finals once set", () => {
+  // Week 5 is being played. Teams 1 and 3 are 4–0, teams 2 and 4 are 0–4; two make the playoffs.
+  const keys = (s: SeasonInput) => headlines(s, [s], {}, name).map((h) => h.key);
+  const deadline = { ...season, playoffTeams: 2, tradeDeadline: 6 };
+  const d = headlines(deadline, [deadline], {}, name)[0];
+  assert.equal(d.title, "One week to the trade deadline");
+  assert.match(d.body, /^Team 2 and Team 4 sit two or more games out/); // trades not loaded yet: no count
+  const withTrades = headlines(deadline, [deadline], {}, name, { trades: [], pickups: [] })[0];
+  assert.match(withTrades.body, /^0 trades so far this season\. Team 2/);
+  assert.deepEqual(d.report!.rows.map((r) => r.note!.split(" · ")[0]), ["Buyer", "Buyer", "Seller", "Seller"]);
+  assert.ok(!keys({ ...deadline, tradeDeadline: 8 }).includes("deadline")); // two weeks out: not yet
+  assert.ok(!keys({ ...deadline, tradeDeadline: 99 }).includes("deadline")); // no deadline at all
+
+  const race = { ...season, playoffTeams: 2, playoffStart: 6 };
+  const r = headlines(race, [race], {}, name)[0];
+  assert.equal(r.title, "The playoff field is set with a week to spare");
+  assert.deepEqual(r.report!.rows.map((x) => x.note), ["Clinched", "Clinched", "Eliminated", "Eliminated"]);
+  // With three spots, team 2 and team 4 (0–4) can't catch a 4–0 team but can still tie each other: both alive
+  assert.deepEqual(playoffRace(race, 3, 1).map((t) => t.status), ["Clinched", "Clinched", "In for now", "Out for now"]);
+  assert.match(headlines({ ...race, playoffTeams: 3 }, [race], {}, name)[0].title, /^One week left, one playoff spot still open$/);
+
+  // Both finals are in week 5, the week being played: week 4 is scored, so both teams are known
+  const finals = {
+    ...season,
+    playoffStart: 5,
+    winners: [{ m: 1, r: 1, p: 1, t1: 1, t2: 3, w: null, l: null }],
+    losers: [{ m: 1, r: 1, p: 1, t1: 2, t2: 4, w: null, l: null }],
+  };
+  const f = new Map(headlines(finals, [finals], {}, name).map((h) => [h.key, h]));
+  assert.equal(f.get("championship")!.title, "Team 1 and Team 3 play for the title");
+  assert.equal(f.get("toilet")!.title, "Team 2 and Team 4 play to stay out of last");
+  assert.match(f.get("championship")!.body, /They didn’t meet in the regular season\.$/);
+  assert.equal(f.get("championship")!.report!.rows[0].note, "1st seed · 650.0 points for · 200.0 last week");
+  // Not before both teams are known, and gone once it's decided
+  assert.ok(!keys({ ...finals, winners: [{ ...finals.winners[0], t2: null }] }).includes("championship"));
+  assert.ok(!keys({ ...finals, winners: [{ ...finals.winners[0], w: 1, l: 3 }] }).includes("championship"));
 });
