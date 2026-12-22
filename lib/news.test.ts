@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Matchup } from "./sleeper";
 import type { SeasonInput } from "./stats.ts";
-import { headlines, streaks } from "./news.ts";
+import { headlines, streaks, type GradedMoves } from "./news.ts";
 
 // Every week: 1 plays 2, 3 plays 4. Team 2 scores a lot but always meets team 1; team 3 scores little but always meets team 4.
 const week = (pts: [number, number, number, number]): Matchup[] =>
@@ -48,4 +48,51 @@ test("headlines report the week, record scores, streaks and luck, only when the 
   // An ordinary week makes no record-book news
   const calm = { ...season, weeks: new Map([...season.weeks, [4, week([139, 138, 62, 61])]]) }; // 7th-best and 7th-worst of 16
   assert.ok(!headlines(calm, [calm], {}, name).some((h) => h.key.startsWith("record")));
+});
+
+test("the offseason still has news: recent trades, notable cuts, the rookie draft and the defending champion", () => {
+  const now = Date.UTC(2027, 2, 20);
+  const day = 24 * 60 * 60 * 1000;
+  // Last season ended with team 1 beating team 2 in the final (week 4 here, the first playoff week)
+  const last: SeasonInput = { ...season, weeks: new Map(season.weeks), season: "2026", playoffStart: 4, winners: [{ m: 1, r: 1, t1: 1, t2: 2, w: 1, l: 2, p: 1 }] };
+  const offseason: SeasonInput = { ...season, season: "2027", lastWeek: 0, weeks: new Map(), winners: [] };
+  const trade = (id: string, ago: number) => ({
+    t: { transaction_id: id, type: "trade", status: "complete", created: now - ago * day, leg: 1, roster_ids: [1, 2], adds: null, drops: null, draft_picks: [], waiver_budget: [], settings: null },
+    g: { sides: [], key: "fair" },
+  });
+  const cut = (id: string, pid: string, ago: number) => ({
+    t: { transaction_id: id, type: "free_agent", status: "complete", created: now - ago * day, leg: 1, roster_ids: [3], adds: null, drops: { [pid]: 3 }, draft_picks: [], waiver_budget: [], settings: null },
+    rid: 3,
+    started: 0,
+  });
+  const players = {
+    star: { n: "Star Back", p: "RB", t: "GB", a: 24 },
+    kid: { n: "Taxi Kid", p: "WR", t: "GB", a: 22 }, // only the youth floor: not news
+    old: { n: "Old Star", p: "RB", t: "GB", a: 24 }, // cut too long ago
+  };
+  // Star Back ran 20 a game last season
+  last.weeks.set(1, [...last.weeks.get(1)!.map((m) => (m.roster_id === 3 ? { ...m, players_points: { star: 20, old: 20 } } : m))]);
+  const moves = {
+    trades: [trade("t-new", 2), trade("t-mid", 10), trade("t-old", 60)],
+    pickups: [cut("c1", "star", 1), cut("c2", "kid", 1), cut("c3", "old", 30)],
+  } as unknown as GradedMoves;
+  const draft = {
+    status: "complete",
+    picks: [
+      { round: 1, pick_no: 2, draft_slot: 2, roster_id: 4, player_id: "r2", metadata: { first_name: "Second", last_name: "Guy", position: "WR", team: "NYJ" } },
+      { round: 1, pick_no: 1, draft_slot: 1, roster_id: 3, player_id: "r1", metadata: { first_name: "First", last_name: "Guy", position: "QB", team: "CHI" } },
+    ],
+  };
+
+  const news = headlines(offseason, [offseason, last], players, name, moves, draft, now);
+  assert.deepEqual(news.map((h) => h.key), ["trade-t-new", "trade-t-mid", "wire", "draft", "champ"]); // the 60-day-old trade is old news
+  const by = new Map(news.map((h) => [h.key, h]));
+  assert.equal(by.get("wire")!.title, "Team 3 cuts Star Back");
+  assert.doesNotMatch(by.get("wire")!.body, /Taxi Kid|Old Star/);
+  assert.equal(by.get("draft")!.title, "Team 3 takes First Guy first overall");
+  assert.equal(by.get("champ")!.title, "Team 1 still holds the 2026 title");
+
+  // With nothing recent, the latest trade still makes the page
+  const quiet = headlines(offseason, [offseason, last], players, name, { trades: [trade("t-old", 60)], pickups: [] } as unknown as GradedMoves, undefined, now);
+  assert.deepEqual(quiet.map((h) => h.key), ["trade-t-old", "champ"]);
 });
