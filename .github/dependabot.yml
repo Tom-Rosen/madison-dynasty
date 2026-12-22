@@ -1,0 +1,10 @@
+# Opens a pull request when a GitHub Action the deploy uses has a new version, so a retired one never breaks the deploy.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
