@@ -141,11 +141,18 @@ export function useGrades(txs?: Transaction[]) {
   const { seasons, players } = useHistory();
   const { byRoster } = useTeams();
   const draftQ = useDraft(LEAGUE_ID);
-  const draftReady = draftQ.data !== undefined || !!draftQ.error;
+  // Between renewal and the rookie draft (prime pick-trading time) this season has no finished draft, so future
+  // picks are valued from last season's class instead of counting as nothing
+  const thisSeason = seasons?.find((s) => s.leagueId === LEAGUE_ID);
+  const lastId = thisSeason && seasons!.find((s) => Number(s.season) === Number(thisSeason.season) - 1)?.leagueId;
+  const currentDone = draftQ.data?.draft.status === "complete";
+  const lastQ = useDraft(draftQ.data !== undefined && !currentDone ? lastId : undefined);
+  const settled = (q: { data?: unknown; error?: unknown }) => q.data !== undefined || !!q.error;
+  const draftReady = settled(draftQ) && (currentDone || !lastId || settled(lastQ));
   return useMemo(() => {
     const season = seasons?.find((s) => s.leagueId === LEAGUE_ID);
     if (!txs || !season || !players || !draftReady || !byRoster.size) return undefined;
-    const deps = [txs, season.weeks, players, draftQ.data, byRoster.values().next().value?.roster];
+    const deps = [txs, season.weeks, players, draftQ.data, lastQ.data, byRoster.values().next().value?.roster];
     if (lastGrades && deps.every((x, i) => x === lastGrades!.deps[i])) return lastGrades.value;
     const led = ledger(season.weeks, { slots: season.slots, players });
     const rosters = new Map([...byRoster].map(([rid, t]) => [rid, t.roster.players ?? []]));
@@ -158,9 +165,12 @@ export function useGrades(txs?: Transaction[]) {
     const d = draftQ.data;
     const rookies = new Map(d?.draft.status === "complete" ? d.picks.map((p) => [p.player_id, p.round]) : []);
     const dyn = { players, form: form(season.weeks, previous?.weeks), rosters, contend, rookies };
+    const v = currentDone ? d : lastQ.data;
+    // Per round from the draft itself: last season's class may have had fewer teams than the league has now
+    const perRound = v?.picks.filter((p) => p.round === 1).length || byRoster.size;
     const draft =
-      d?.draft.status === "complete"
-        ? { season: d.draft.season, picks: d.picks, slotToRoster: d.draft.slot_to_roster_id, values: pickValues(d.picks, led, byRoster.size, dyn) }
+      v?.draft.status === "complete"
+        ? { season: v.draft.season, picks: v.picks, slotToRoster: v.draft.slot_to_roster_id, values: pickValues(v.picks, led, perRound, dyn) }
         : undefined;
     const trades = new Map<string, TradeGrade>();
     const pickups = new Map<string, Pickup>();
@@ -169,6 +179,6 @@ export function useGrades(txs?: Transaction[]) {
       else pickups.set(t.transaction_id, gradePickup(t, led, season.lastWeek, rosters));
     lastGrades = { deps, value: { trades, pickups } };
     return lastGrades.value;
-  }, [txs, seasons, players, draftQ.data, draftReady, byRoster]);
+  }, [txs, seasons, players, draftQ.data, lastQ.data, currentDone, draftReady, byRoster]);
 }
 export type Grades = NonNullable<ReturnType<typeof useGrades>>;
