@@ -65,3 +65,13 @@ test("longest held: earliest on the roster first, then by points", async () => {
   // q1 and w1 were both there from week 1 (q1 scored more); zz never played for this team
   assert.deepEqual(longestHeld([season], 1, ["w1", "q1", "zz"]).map((x) => [x.id, x.since.week]), [["q1", 1], ["w1", 1]]);
 });
+
+test("an expansion manager with no games yet gets a file, not NaN or a crash", () => {
+  const fresh: SeasonInput = { ...season, season: "2027", owner: new Map([[11, "new"]]), weeks: new Map(), lastWeek: 0 };
+  const p = managerProfile([season, fresh], "new", players);
+  assert.equal(p.games, 0);
+  assert.equal(p.winPct, 0);
+  assert.deepEqual(allTimeTeam([season, fresh], "new", players), []);
+  const brief = autoBrief(p, "Newbie", () => "Team B", "new");
+  assert.doesNotMatch(brief, /NaN|undefined|Infinity|1st in the league/);
+});

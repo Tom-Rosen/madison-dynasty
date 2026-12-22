@@ -192,7 +192,7 @@ export type Draft = {
   season: string;
   type: string; // "snake", "linear" or "auction"
   status: string;
-  settings: { rounds: number };
+  settings: { rounds: number; player_type?: number }; // player_type 1 = rookies only; 0 = everyone (startup or expansion)
   slot_to_roster_id: Record<string, number> | null; // which team's pick each draft slot started as
 };
 export type DraftPick = {
@@ -210,7 +210,10 @@ export function useDraft(leagueId: string | undefined) {
     leagueId ? ["draft", leagueId] : null,
     async () => {
       const drafts = await get<Draft[]>(`${API}/league/${leagueId}/drafts`);
-      const first = drafts.find((d) => d.status === "complete") ?? drafts[0];
+      // Prefer the rookie draft, so an expansion (or any vets) draft in the same league isn't graded as the rookie class
+      const rookie = (d: Draft) => d.settings?.player_type === 1;
+      const done = (d: Draft) => d.status === "complete";
+      const first = drafts.find((d) => rookie(d) && done(d)) ?? drafts.find(rookie) ?? drafts.find(done) ?? drafts[0];
       if (!first) return null;
       const [draft, picks] = await Promise.all([get<Draft>(`${API}/draft/${first.draft_id}`), get<DraftPick[]>(`${API}/draft/${first.draft_id}/picks`)]);
       return { draft, picks };

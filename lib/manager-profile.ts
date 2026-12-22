@@ -160,6 +160,8 @@ const PLACE = (p: number, teams: number) => (p === 1 ? "champion" : p === 2 ? "r
  * telling of close games, rivals and luck. Seeded by owner so it doesn't change between visits.
  */
 export function autoBrief(p: Profile, name: string, who: (owner: string) => string, owner: string): string {
+  // An expansion team with no games yet: nothing to rank, so don't call 0.0 a week "1st in the league"
+  if (!p.games) return `${name} is new to the league. The file fills in once the games start.`;
   const c = p.career;
   const done = c.years.filter((y) => y.place);
   const out: string[] = [];
