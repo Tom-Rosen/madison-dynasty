@@ -34,7 +34,7 @@ export function MeetTheManagers({ teams, me }: { teams: Team[]; me?: number | nu
   const team = current && teamOf(current);
   return (
     <section className="mt-14" aria-labelledby="meet-heading">
-      <SectionTitle aside="ten managers, one file each">
+      <SectionTitle aside={`${MANAGERS.length} managers, one file each`}>
         <span id="meet-heading">Meet the Managers</span>
       </SectionTitle>
       <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">

@@ -128,7 +128,7 @@ function GradeBox({ tier, size = "lg" }: { tier: Tier; size?: "lg" | "sm" }) {
   );
 }
 
-/** Rows a leaderboard shows on phones before "Show all"; wider screens fit all ten in two columns. */
+/** Rows a leaderboard shows on phones before "Show all"; wider screens fit every team in two columns. */
 const PHONE_ROWS = 5;
 
 /** A ranked list of teams with one stat each, for the summaries above each tab. */
