@@ -9,11 +9,12 @@ import { gradeRookies, type Asset } from "@/lib/moves";
 import { useDraft, useSeasons, useTransactions, type Players } from "@/lib/sleeper";
 import type { SeasonInput } from "@/lib/stats";
 import { BowlLogo } from "./badger-bowl";
+import { HometownMap } from "./hometown-map";
 import { Avatar, PosChip, SectionTitle, TeamLogo } from "./ui";
 
 export const managerAnchor = (username: string) => `manager-${username.toLowerCase()}`;
 
-/** A strip of every manager; tap one to open their file. Opens from a #manager-<username> link too. */
+/** A map of every manager's hometown; tap a dot to open their file. Opens from a #manager-<username> link too. */
 export function MeetTheManagers({ teams, me }: { teams: Team[]; me?: number | null }) {
   const [open, setOpen] = useState<string>();
   const teamOf = (m: ManagerInfo) => teams.find((t) => t.owner.toLowerCase() === m.username.toLowerCase());
@@ -37,8 +38,16 @@ export function MeetTheManagers({ teams, me }: { teams: Team[]; me?: number | nu
       <SectionTitle aside={`${MANAGERS.length} managers, one file each`}>
         <span id="meet-heading">Meet the Managers</span>
       </SectionTitle>
-      <ul className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
-        {MANAGERS.map((m) => {
+      <HometownMap
+        managers={MANAGERS.filter((m) => m.hometown)}
+        teamOf={teamOf}
+        open={open}
+        me={me}
+        onPick={(u) => setOpen(open === u ? undefined : u)}
+      />
+      {/* managers without a hometown yet keep a chip */}
+      <ul className="-mx-4 mt-3 flex snap-x gap-2 overflow-x-auto px-4 pb-2 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        {MANAGERS.filter((m) => !m.hometown).map((m) => {
           const t = teamOf(m);
           const on = open === m.username;
           return (
